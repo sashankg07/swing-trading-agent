@@ -1,0 +1,61 @@
+//@version=6
+// v2: Mid/Long MA groups + optional Bollinger Bands (no volume ribbon).
+indicator(title="Simple Moving Averages (12, 22, 55, 150, 200) + Bollinger", shorttitle="SMA + BB", overlay=true, max_lines_count=500, max_labels_count=500)
+
+// === Mid-Term trend (12, 22, 55) ===
+grpMid = "Mid-Term trend (12, 22, 55)"
+showMidTerm = input.bool(true, "Show Mid-Term MAs", group=grpMid)
+shortLength = input.int(12, minval=1, title="SMA length", group=grpMid, inline="mid1")
+mediumLength = input.int(22, minval=1, title="", group=grpMid, inline="mid1")
+longLength = input.int(55, minval=1, title="", group=grpMid, inline="mid1")
+
+// === Long-Term trend (150, 200) ===
+grpLong = "Long-Term trend (150, 200)"
+showLongTerm = input.bool(true, "Show Long-Term MAs", group=grpLong)
+length150 = input.int(150, minval=1, title="SMA length", group=grpLong, inline="long1")
+length200 = input.int(200, minval=1, title="", group=grpLong, inline="long1")
+
+// === Source ===
+priceSource = input.source(close, title="Source", group="Moving averages")
+
+// === Bollinger Bands ===
+grpBB = "Bollinger Bands"
+showBB = input.bool(false, "Show Bollinger Bands", group=grpBB)
+bbLength = input.int(20, "Length", minval=1, group=grpBB)
+bbMult = input.float(2.0, "StdDev", minval=0.001, maxval=50, step=0.1, group=grpBB)
+
+// === Calculations ===
+shortSMA = ta.sma(priceSource, shortLength)
+mediumSMA = ta.sma(priceSource, mediumLength)
+longSMA = ta.sma(priceSource, longLength)
+sma150 = ta.sma(priceSource, length150)
+sma200 = ta.sma(priceSource, length200)
+
+[basisBB, upperBB, lowerBB] = ta.bb(priceSource, bbLength, bbMult)
+
+// === Plot Colors ===
+shortColor = color.new(color.teal, 0)
+mediumColor = color.new(color.orange, 0)
+longColor = color.new(color.fuchsia, 0)
+color150 = color.new(color.yellow, 0)
+color200 = color.new(color.red, 0)
+
+// === Mid-Term plots ===
+plot(showMidTerm ? shortSMA : na, title="Mid: SMA (12)", color=shortColor, linewidth=2)
+plot(showMidTerm ? mediumSMA : na, title="Mid: SMA (22)", color=mediumColor, linewidth=2)
+plot(showMidTerm ? longSMA : na, title="Mid: SMA (55)", color=longColor, linewidth=2)
+
+// === Long-Term plots ===
+plot(showLongTerm ? sma150 : na, title="Long: SMA (150)", color=color150, linewidth=2)
+plot(showLongTerm ? sma200 : na, title="Long: SMA (200)", color=color200, linewidth=2)
+
+// === Trend highlight (12 vs 55; only when Mid-Term is visible) ===
+bullishTrend = ta.crossover(shortSMA, longSMA)
+bearishTrend = ta.crossunder(shortSMA, longSMA)
+bgcolor(showMidTerm and bullishTrend ? color.new(color.green, 85) : showMidTerm and bearishTrend ? color.new(color.red, 85) : na, title="Trend Highlight")
+
+// === Bollinger Bands ===
+bbUpperPlot = plot(showBB ? upperBB : na, title="BB Upper", color=color.new(color.blue, 0), linewidth=1)
+bbLowerPlot = plot(showBB ? lowerBB : na, title="BB Lower", color=color.new(color.blue, 0), linewidth=1)
+fill(bbUpperPlot, bbLowerPlot, color=showBB ? color.new(color.blue, 90) : na, title="BB Fill")
+plot(showBB ? basisBB : na, title="BB Basis", color=color.new(color.orange, 30), linewidth=1)

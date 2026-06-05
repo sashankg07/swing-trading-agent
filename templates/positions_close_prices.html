@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h1>Enter Close Prices</h1>
+<p class="sub">
+  Positions that were open in the monitor but disappeared after an IB sync.
+  Enter close prices for those positions below, then save once.
+</p>
+
+{% if not pending %}
+<div class="info-box">No positions are waiting for close prices.</div>
+<p class="sub"><a href="/">← Back to positions</a> · <a href="/positions/history">History</a></p>
+{% else %}
+
+<form id="close-prices-form">
+  <div class="table-wrap">
+    <table class="positions-table" style="min-width:900px">
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th>Type</th>
+          <th>Closed</th>
+          <th>Description</th>
+          <th>Close price ($)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pending %}
+        <tr class="{{ 'zebra-a' if loop.index0 % 2 == 0 else 'zebra-b' }}">
+          <td><strong>{{ p.symbol }}</strong></td>
+          <td>{{ p.type }}</td>
+          <td>{{ p.close_date or '—' }}</td>
+          <td style="white-space:normal;max-width:320px">{{ p.desc or '—' }}</td>
+          <td>
+            <input
+              type="number"
+              step="0.0001"
+              name="close_price"
+              data-row-key="{{ p.row_ui_key|e }}"
+              data-id="{{ p.id }}"
+              placeholder="e.g. 4.25"
+              style="width:120px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px"
+              required
+            >
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <p style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <button type="submit" class="agent-chat-send" id="close-prices-save">Save all close prices</button>
+    <span id="close-prices-msg" class="agent-mini"></span>
+  </p>
+</form>
+
+<script>
+(function () {
+  var form = document.getElementById('close-prices-form');
+  var msg = document.getElementById('close-prices-msg');
+  var btn = document.getElementById('close-prices-save');
+  if (!form) return;
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var entries = [];
+    form.querySelectorAll('input[name="close_price"]').forEach(function (inp) {
+      var val = inp.value.trim();
+      if (!val) return;
+      entries.push({
+        row_ui_key: inp.getAttribute('data-row-key'),
+        id: parseInt(inp.getAttribute('data-id'), 10) || undefined,
+        close_price: parseFloat(val)
+      });
+    });
+    if (!entries.length) {
+      msg.textContent = 'Enter at least one close price.';
+      return;
+    }
+    btn.disabled = true;
+    msg.textContent = 'Saving…';
+    fetch('/api/positions/close-prices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entries: entries })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) {
+          msg.textContent = res.j.error || 'Save failed';
+          btn.disabled = false;
+          return;
+        }
+        msg.textContent = 'Saved ' + res.j.updated + ' row(s). ' + res.j.pending + ' still pending.';
+        if (res.j.pending === 0) {
+          setTimeout(function () { window.location.href = '/positions/history'; }, 800);
+        } else {
+          window.location.reload();
+        }
+      })
+      .catch(function () {
+        msg.textContent = 'Network error';
+        btn.disabled = false;
+      });
+  });
+})();
+</script>
+
+{% endif %}
+
+{% endblock %}

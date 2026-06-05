@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="max-width:600px">
+  <a href="/" style="color:#58a6ff;font-size:13px">← Back to positions</a>
+  <h1 style="margin-top:16px">Claude on {{ symbol }}</h1>
+  <div style="background:#161b22;border:1px solid #30363d;border-radius:8px;
+              padding:16px;margin-top:16px;line-height:1.7;
+              white-space:pre-wrap;font-size:14px">{{ analysis }}</div>
+</div>
+
+{% endblock %}

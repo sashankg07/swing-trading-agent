@@ -1,0 +1,225 @@
+{% set port_pnl = portfolio_total_pnl|default(0) %}
+{% for p in positions %}
+      {% set zebra = 'zebra-a' if loop.index0 % 2 == 0 else 'zebra-b' %}
+      {% set slug = loop.index0 %}
+      {% set sm_legs = p.spread_legs if p.spread_legs is defined else [] %}
+      {% set can_expand = (sm_legs|length) > 1 %}
+      {% set cid = ['spcaret', slug]|join('-') %}
+      {% set did = ['spdetail', slug]|join('-') %}
+      {% set dsort = p.days_left if p.days_left is not none else 999999 %}
+      {% set pl_tier = 'profit' if (p.pnl >= 0) else ('danger' if (p.pct is defined and (p.pct <= -15)) else 'warn') %}
+      {% set share_pct = (p.pnl / port_pnl * 100) if (port_pnl > 0.01 or port_pnl < -0.01) else none %}
+      {% set struct_label = (p.spread_structure|default('', true))|structure_label %}
+      <tr
+        data-pos-key="{{ p.row_ui_key|e }}"
+        data-sort-days="{{ dsort }}"
+        data-sort-pnl="{{ p.pnl }}"
+        data-sort-ticker="{{ (p.symbol or '')|lower|e }}"
+        class="position-row-main {{ zebra }}{% if p.pnl >= 0 %} win-row{% else %} loss-row{% endif %}{% if can_expand %} spread-expandable{% endif %}"
+        data-symbol="{{ p.symbol|e }}"
+        data-chart-symbol="{{ (p.tv_chart_symbol if p.tv_chart_symbol is defined else ('NASDAQ:' ~ p.symbol))|e }}"
+        data-pos-type="{{ p.type|e }}"
+        data-expiry="{{ p.expiry_date|e }}"
+        data-structure="{{ struct_label|e }}"
+        data-max-loss="{{ p.potential_max_loss_fmt|default('—', true)|e }}"
+        data-max-loss-note="{{ p.potential_max_loss_note|default('', true)|e }}"
+        data-pnl="{{ '{:+.2f}'.format(p.pnl)|e }}"
+        data-daily="{{ '{:+.2f}'.format(p.daily_pnl)|e }}"
+        data-underlying="{% if p.underlying_price is defined and p.underlying_price is not none %}{{ '{:.2f}'.format(p.underlying_price)|e }}{% endif %}"
+        data-entry-underlying="{% if p.entry_underlying_price is defined and p.entry_underlying_price is not none %}{{ '{:.4f}'.format(p.entry_underlying_price)|e }}{% endif %}"
+        {% if can_expand %}data-detail-id="{{ did|e }}" data-caret-id="{{ cid|e }}" tabindex="0" role="button"{% endif %}
+      >
+        <td class="expand-col">
+          {% if can_expand %}
+          <span class="expand-caret" id="{{ cid }}">▶</span>
+          {% else %}
+          <span class="expand-caret expand-caret--hint" aria-hidden="true">▶</span>
+          {% endif %}
+        </td>
+
+        <td class="ticker-cell">
+          <div class="ticker-layout">
+            <div class="ticker-pl-indicator" aria-label="{% if p.pnl >= 0 %}Profit{% else %}Loss{% endif %}">
+              <span class="ticker-pl-arrow {{ 'up' if p.pnl >= 0 else 'down' }}">{% if p.pnl >= 0 %}▲{% else %}▼{% endif %}</span>
+              {% if share_pct is not none %}
+              <span class="ticker-pl-share {{ 'pos' if p.pnl >= 0 else 'neg' }}">{{ '{:+.1f}%'.format(share_pct) }}</span>
+              {% elif p.pct is defined %}
+              <span class="ticker-pl-share {{ 'pos' if p.pnl >= 0 else 'neg' }}">{{ '{:+.1f}%'.format(p.pct) }}</span>
+              {% endif %}
+            </div>
+            <div class="ticker-body">
+              <strong class="ticker-sym">{{ p.symbol }}</strong>
+              {% if p.underlying_price is defined and p.underlying_price is not none %}
+              <span class="ticker-inline-price neu"> | ${{ '{:,.2f}'.format(p.underlying_price) }}</span>
+              {% elif p.last_price is defined and p.last_price is not none %}
+              <span class="ticker-inline-price neu"> | ${{ '{:,.2f}'.format(p.last_price) }}</span>
+              {% endif %}
+              {% if struct_label and p.type != 'stock' %}
+              <div class="ticker-structure neu">({{ struct_label }})</div>
+              {% elif p.type == 'stock' %}
+              <div class="ticker-structure neu">(Stock)</div>
+              {% endif %}
+              {% if p.underlying_price is defined and p.underlying_price is not none %}
+              <div class="under-spot neu">${{ '{:,.2f}'.format(p.underlying_price) }}</div>
+              {% elif p.type == 'stock' %}
+              <div class="under-spot neu">${{ '{:,.2f}'.format(p.last_price) }}</div>
+              {% else %}
+              <div class="under-spot neu">—</div>
+              {% endif %}
+            </div>
+          </div>
+        </td>
+
+        <td class="strikes-col">
+          <div class="strikes-row">
+            {% if sm_legs|length > 0 %}
+              {% for leg in sm_legs %}
+              <span class="qty-circle qty-circle-{{ 'long' if leg.qty > 0 else 'short' }}" title="{{ leg.contracts }} contract(s)">{{ leg.contracts }}</span>
+              {% endfor %}
+            {% else %}
+              {% if p.type == 'stock' %}
+              <span class="qty-circle qty-circle-stock" title="{{ p.contracts }} share(s)">{{ p.contracts }}</span>
+              {% else %}
+              <span class="qty-circle qty-circle-{{ 'long' if p.qty > 0 else 'short' }}" title="{{ p.contracts }} contract(s)">{{ p.contracts }}</span>
+              {% endif %}
+            {% endif %}
+            <span class="strikes-chips">
+              {% set segs = p.strike_segments if p.strike_segments is defined else [] %}
+              {% if segs|length > 0 %}
+                {% for seg in segs %}
+                  {% if not loop.first %}<span class="strike-seg-split">/</span>{% endif %}
+                  <span class="strike-seg">
+                    <span class="strike-chip strike-chip-{{ seg.side if seg.side is defined else 'long' }}">${{ seg.strike }}{{ seg.suffix }}</span>
+                    {% if seg.pct is defined and seg.pct is not none %}
+                    <span class="pct-line{% if seg.pct > 0 %} up{% elif seg.pct < 0 %} down{% else %} flat{% endif %}">
+                      <span class="pct-arr">{% if seg.pct > 0 %}▲{% elif seg.pct < 0 %}▼{% else %}•{% endif %}</span>
+                      {{ '{:+.1f}%'.format(seg.pct) }}
+                    </span>
+                    {% endif %}
+                  </span>
+                {% endfor %}
+              {% else %}
+                {% if p.strikes is defined and p.strikes != 'N/A' %}{{ p.strikes }}{% else %}—{% endif %}
+              {% endif %}
+            </span>
+          </div>
+        </td>
+
+        {% if can_expand %}
+        <td class="pnl-group-cell pnl-group-start {{ 'pos' if p.total_cost < 0 else 'neu' }}">${{ '{:+,.2f}'.format(p.total_cost) }}</td>
+        <td class="pnl-group-cell {{ 'pos' if p.total_current_price >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(p.total_current_price) }}</td>
+        {% else %}
+        <td class="pnl-group-cell pnl-group-start">${{ '{:,.2f}'.format(p.total_cost) }}</td>
+        <td class="pnl-group-cell">${{ '{:,.2f}'.format(p.total_current_price) }}</td>
+        {% endif %}
+        <td class="pnl-group-cell {{ 'pos' if p.daily_pnl >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(p.daily_pnl) }}</td>
+        <td class="pnl-group-cell pnl-group-end pl-cell pl-tier-{{ pl_tier }}">
+          <div class="pl-stack">
+            <span class="pl-amt">${{ '{:+,.2f}'.format(p.pnl) }}</span>
+            {% if p.pct is defined and not can_expand %}
+            <span class="pl-subpct">{{ '{:+,.1f}%'.format(p.pct) }}</span>
+            {% elif can_expand and p.pct is defined %}
+            <span class="pl-subpct">{{ '{:+,.1f}%'.format(p.pct) }} prem</span>
+            {% endif %}
+          </div>
+        </td>
+
+        <td class="date-group-cell date-group-cell-open date-group-start">
+          <div>{{ p.date_opened }}</div>
+          {% if p.entry_underlying_price is defined and p.entry_underlying_price is not none %}
+          {% set und_now = p.underlying_price if p.underlying_price is defined and p.underlying_price is not none else none %}
+          <div class="open-price-line{% if und_now is not none %}{% if und_now >= p.entry_underlying_price %} open-price-up{% else %} open-price-down{% endif %}{% endif %}" title="Stock price on open date">${{ '{:,.2f}'.format(p.entry_underlying_price) }}</div>
+          {% endif %}
+        </td>
+        <td class="date-group-cell">{{ p.expiry_date }}</td>
+        <td class="date-group-cell date-group-end">{{ p.days_left if p.days_left is not none else '—' }}</td>
+
+        <td class="maxloss-cell capital-group-cell capital-group-start">
+          <span class="maxloss-amt">{{ p.potential_max_loss_fmt if p.potential_max_loss_fmt is defined else '—' }}</span>
+          {% if p.potential_max_loss_note is defined and p.potential_max_loss_note %}
+          <div class="maxloss-note">{{ p.potential_max_loss_note }}</div>
+          {% endif %}
+        </td>
+        <td class="capital-cell capital-group-cell capital-group-end">
+          {% if p.capital_tied is defined %}
+            ${{ '{:,.0f}'.format(p.capital_tied) }}
+          {% else %}
+            —
+          {% endif %}
+        </td>
+
+        <td class="cost-per-cell">${{ "%+.4f" % (p.cost_per_contract,) }}</td>
+        <td>${{ "%+.4f" % (p.last_price,) }}</td>
+      </tr>
+
+      {% if can_expand %}
+      <tr id="{{ did }}" class="spread-detail-row" hidden>
+        <td colspan="14">
+          {% set leg_cnt = namespace(puts=0, calls=0, other=0) %}
+          {% for leg in sm_legs %}
+            {% if leg.option_right == 'Put' %}
+              {% set leg_cnt.puts = leg_cnt.puts + 1 %}
+            {% elif leg.option_right == 'Call' %}
+              {% set leg_cnt.calls = leg_cnt.calls + 1 %}
+            {% else %}
+              {% set leg_cnt.other = leg_cnt.other + 1 %}
+            {% endif %}
+          {% endfor %}
+          {% set leg_bits = namespace(parts=[]) %}
+          {% if leg_cnt.puts %}
+            {% set leg_bits.parts = leg_bits.parts + [leg_cnt.puts ~ (' Puts' if leg_cnt.puts != 1 else ' Put')] %}
+          {% endif %}
+          {% if leg_cnt.calls %}
+            {% set leg_bits.parts = leg_bits.parts + [leg_cnt.calls ~ (' Calls' if leg_cnt.calls != 1 else ' Call')] %}
+          {% endif %}
+          {% if leg_cnt.other %}
+            {% set leg_bits.parts = leg_bits.parts + [leg_cnt.other ~ (' legs' if leg_cnt.other != 1 else ' leg')] %}
+          {% endif %}
+          <div class="spread-leg-note">Expanded legs — {{ leg_bits.parts|join(', ') }}.</div>
+
+          <table class="spread-leg-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Strike</th>
+                <th>Ctr</th>
+                <th>Net qty</th>
+                <th>Open</th>
+                <th>Days</th>
+                <th>$/contr</th>
+                <th>Mark</th>
+                <th>Cost</th>
+                <th>Mark $</th>
+                <th>Total P&amp;L</th>
+                <th>Daily P&amp;L</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for leg in sm_legs %}
+              {% set lg_tier = 'profit' if (leg.pnl >= 0) else ('danger' if (leg.pct is defined and (leg.pct <= -15)) else 'warn') %}
+              <tr>
+                <td>{{ leg.option_right }}</td>
+                <td class="{{ 'leg-strike-long' if leg.qty > 0 else 'leg-strike-short' }}">{% if leg.strike_disp == 'N/A' %}N/A{% else %}${{ leg.strike_disp }}{% endif %}</td>
+                <td>{{ leg.contracts }}</td>
+                <td>{{ '{:+d}'.format(leg.qty) }}</td>
+                <td>{{ leg.date_opened }}</td>
+                <td>{{ leg.days_left if leg.days_left is not none else '—' }}</td>
+                <td>${{ '{:,.2f}'.format(leg.cost_per_contract) }}</td>
+                <td>${{ '{:,.2f}'.format(leg.last_price) }}</td>
+                <td>${{ '{:,.2f}'.format(leg.total_cost) }}</td>
+                <td>${{ '{:,.2f}'.format(leg.total_current_price) }}</td>
+                <td class="pl-cell pl-tier-{{ lg_tier }}"><div class="pl-stack"><span class="pl-amt">${{ '{:+,.2f}'.format(leg.pnl) }}</span><span class="pl-subpct">{{ '{:+,.1f}%'.format(leg.pct if leg.pct is not none else 0) }}</span></div></td>
+                <td class="{{ 'pos' if leg.daily_pnl >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(leg.daily_pnl) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+      {% if not positions and not error %}
+      <tr>
+        <td colspan="14" class="empty">No open positions in this view (check other tabs or connect IB Gateway to sync).</td>
+      </tr>
+      {% endif %}

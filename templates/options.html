@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.opt-wrap{max-width:1200px}
+.opt-head{margin-bottom:12px}
+.opt-grid{display:grid;grid-template-columns:minmax(260px,320px) 1fr;gap:18px;align-items:start}
+@media (max-width:900px){.opt-grid{grid-template-columns:1fr}}
+.opt-panel{background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.05)}
+.opt-panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#475569;padding:12px 14px;margin:0;background:#eef6f8;border-bottom:1px solid #cbd5e1}
+.opt-table{width:100%;border-collapse:collapse;font-size:13px}
+.opt-table th,.opt-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:left}
+.opt-table tbody tr{cursor:pointer;outline:none}
+.opt-table tbody tr:hover td{background:#f8fafc}
+.opt-table tbody tr.opt-row--active td{background:#ccfbf1;border-color:#99f6e4}
+.opt-table tbody tr:focus-visible{box-shadow:inset 0 0 0 2px #0d9488}
+.opt-sym{font-weight:700;color:#0f172a}
+.opt-num{font-variant-numeric:tabular-nums}
+.opt-chart-card{padding:14px 16px 18px}
+.opt-meta{font-size:12px;color:#64748b;margin-bottom:10px;line-height:1.5}
+.opt-meta strong{color:#334155}
+.opt-canvas-wrap{position:relative;height:min(420px,55vh);min-height:280px;width:100%}
+.opt-canvas-wrap canvas{max-height:100%}
+.opt-foot{font-size:11px;color:#94a3b8;margin-top:12px;line-height:1.45}
+.opt-err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px;display:none}
+.opt-kb-hint{font-size:11px;color:#94a3b8;margin-top:6px;padding:0 14px 10px}
+</style>
+
+<div class="opt-wrap">
+  <h1>Options agent</h1>
+  <p class="sub opt-head">
+    Listed-expiry implied expected move (ATM straddle % when liquid, else IV·√τ one-sigma %),
+    with a <strong>√DTE projection</strong> curve to ~6 months for context only — not a forecast or trade recommendation.
+  </p>
+
+  <div class="opt-err" id="optErr"></div>
+
+  <div class="opt-grid">
+    <div class="opt-panel">
+      <h2>Universe</h2>
+      <table class="opt-table" id="optSymTable" aria-label="Symbol navigation">
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th style="text-align:right">Spot</th>
+          </tr>
+        </thead>
+        <tbody id="optSymBody"></tbody>
+      </table>
+      <p class="opt-kb-hint">Click a row or use ↑ / ↓ while the table is focused to change symbol.</p>
+    </div>
+
+    <div class="opt-panel opt-chart-card">
+      <h2 id="optChartTitle">Expected move</h2>
+      <p class="opt-meta" id="optMeta"></p>
+      <div class="opt-canvas-wrap">
+        <canvas id="optEmChart" aria-label="Expected move chart"></canvas>
+      </div>
+      <p class="opt-foot" id="optProjNote"></p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  const SYMBOLS = {{ option_symbols | tojson }};
+  let initial = {{ initial_symbol | tojson }};
+  const tbody = document.getElementById('optSymBody');
+  const errEl = document.getElementById('optErr');
+  const metaEl = document.getElementById('optMeta');
+  const noteEl = document.getElementById('optProjNote');
+  const titleEl = document.getElementById('optChartTitle');
+  const table = document.getElementById('optSymTable');
+  let chart = null;
+  let activeSymbol = null;
+  let fetchGen = 0;
+
+  function showErr(msg){
+    if(!msg){ errEl.style.display='none'; errEl.textContent=''; return; }
+    errEl.style.display='block';
+    errEl.textContent = msg;
+  }
+
+  function setActiveRow(sym){
+    tbody.querySelectorAll('tr').forEach(function(tr){
+      const on = tr.getAttribute('data-symbol') === sym;
+      tr.classList.toggle('opt-row--active', on);
+      tr.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+
+  function renderSummary(rows){
+    const bySym = {};
+    (rows || []).forEach(function(r){ bySym[r.symbol] = r; });
+    tbody.innerHTML = SYMBOLS.map(function(sym){
+      const r = bySym[sym] || {};
+      const spot = r.spot != null ? r.spot : '—';
+      const e = r.error ? ' title="'+String(r.error).replace(/"/g,'&quot;')+'"' : '';
+      return '<tr tabindex="0" role="row" data-symbol="'+sym+'" aria-selected="false"'+e+'>'+
+        '<td><span class="opt-sym">'+sym+'</span></td>'+
+        '<td class="opt-num" style="text-align:right">'+(typeof spot === 'number' ? spot.toFixed(2) : spot)+'</td></tr>';
+    }).join('');
+    tbody.querySelectorAll('tr').forEach(function(tr){
+      tr.addEventListener('click', function(){ selectSymbol(tr.getAttribute('data-symbol'), true); });
+      tr.addEventListener('keydown', function(ev){
+        if(ev.key === 'ArrowDown' || ev.key === 'ArrowUp'){
+          ev.preventDefault();
+          const i = SYMBOLS.indexOf(tr.getAttribute('data-symbol'));
+          const ni = ev.key === 'ArrowDown' ? Math.min(SYMBOLS.length-1, i+1) : Math.max(0, i-1);
+          selectSymbol(SYMBOLS[ni], true);
+          var nr = tbody.querySelectorAll('tr')[ni];
+          if(nr) nr.focus();
+        } else if(ev.key === 'Enter' || ev.key === ' '){
+          ev.preventDefault();
+          selectSymbol(tr.getAttribute('data-symbol'), true);
+        }
+      });
+    });
+  }
+
+  function destroyChart(){
+    if(chart){ chart.destroy(); chart = null; }
+  }
+
+  function drawChart(bundle){
+    destroyChart();
+    const exp = bundle.expiries || [];
+    const proj = bundle.projection || [];
+    const ctx = document.getElementById('optEmChart').getContext('2d');
+    const spot = bundle.spot;
+    titleEl.textContent = 'Expected move — ' + bundle.symbol + (spot != null ? ' @ ' + Number(spot).toFixed(2) : '');
+    metaEl.innerHTML = '<strong>As of</strong> ' + (bundle.as_of || '—') + '. ' +
+      (bundle.note ? '<br><span style="color:#b45309">' + bundle.note + '</span>' : '');
+    noteEl.textContent = bundle.projection_model || '';
+
+    if(!exp.length && !proj.length){
+      metaEl.innerHTML += '<br><em>No expiry data returned (rate limit or symbol). Retry in a minute.</em>';
+      return;
+    }
+
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        datasets: [
+          {
+            label: 'Market implied (listed expiries)',
+            data: exp.map(function(r){ return {x: r.dte, y: r.em_pct}; }),
+            parsing: false,
+            borderColor: '#0d9488',
+            backgroundColor: 'rgba(13,148,136,0.12)',
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            tension: 0.2,
+            fill: false,
+            spanGaps: false,
+          },
+          {
+            label: 'Projection (√DTE fit → 180d)',
+            data: proj.map(function(p){ return {x: p.dte, y: p.em_pct_projected}; }),
+            parsing: false,
+            borderColor: '#64748b',
+            backgroundColor: 'transparent',
+            borderDash: [7, 5],
+            pointRadius: 0,
+            tension: 0.25,
+            fill: false,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              title: function(items){
+                var x = items[0] && items[0].parsed && items[0].parsed.x;
+                return x != null ? ('DTE ≈ ' + x.toFixed(1)) : '';
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            title: { display: true, text: 'Days to expiry' },
+            min: 0,
+            suggestedMax: 185,
+          },
+          y: {
+            title: { display: true, text: 'Implied move (~ ± % of spot)' },
+            beginAtZero: true,
+          },
+        },
+      },
+    });
+  }
+
+  function selectSymbol(sym, push){
+    if(!sym || sym === activeSymbol) return;
+    activeSymbol = sym;
+    symIndex = SYMBOLS.indexOf(sym);
+    if(symIndex < 0) symIndex = 0;
+    setActiveRow(sym);
+    if(push){
+      try { history.pushState({symbol: sym}, '', '/options?symbol=' + encodeURIComponent(sym)); } catch(e) {}
+    }
+    showErr('');
+    document.getElementById('optChartTitle').textContent = 'Loading…';
+    var myGen = ++fetchGen;
+    fetch('/api/options/expected-move?symbol=' + encodeURIComponent(sym))
+      .then(function(r){ return r.json().then(function(j){ return {ok: r.ok, j: j}; }); })
+      .then(function(x){
+        if(myGen !== fetchGen) return;
+        if(!x.ok && !(x.j.expiries && x.j.expiries.length)){
+          showErr(x.j.error || 'Could not load options chain.');
+          drawChart({ symbol: sym, expiries: [], projection: [], spot: null, as_of: '', projection_model: x.j.projection_model || '' });
+          return;
+        }
+        if(x.j.error && (!x.j.expiries || !x.j.expiries.length)){
+          showErr(x.j.error);
+        } else if(x.j.error){
+          showErr(x.j.error);
+        }
+        drawChart(x.j);
+      })
+      .catch(function(){
+        if(myGen !== fetchGen) return;
+        showErr('Network error loading expected move.');
+      });
+  }
+
+  fetch('/api/options/summary')
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      renderSummary(data.symbols || []);
+      if(data.error && (!data.symbols || !data.symbols.some(function(s){ return s.spot != null; }))){
+        showErr(data.error);
+      }
+      selectSymbol(initial, false);
+      var firstRow = tbody.querySelector('tr[data-symbol="'+initial+'"]') || tbody.querySelector('tr');
+      if(firstRow) firstRow.focus();
+    })
+    .catch(function(){
+      showErr('Could not load spot summary.');
+      selectSymbol(initial, false);
+    });
+
+  window.addEventListener('popstate', function(){
+    var p = new URLSearchParams(window.location.search).get('symbol') || SYMBOLS[0];
+    if(SYMBOLS.indexOf(p) >= 0) selectSymbol(p, false);
+  });
+})();
+</script>
+
+{% endblock %}

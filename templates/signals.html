@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h1>Signal Dashboard</h1>
+<p class="sub">
+  {{ signals|length }} signal(s) today &nbsp;·&nbsp;
+  S&amp;P 500 + NASDAQ 100 &nbsp;·&nbsp;
+  Sorted by Claude score
+</p>
+
+<div class="grid">
+  {% if signals %}
+    {% for s in signals %}
+      {% set c = 'green' if s.action == 'BUY' else 'red' %}
+      <div class="card {{ c }}">
+        <div class="card-top">
+          <span class="sym">{{ s.symbol }}</span>
+          <span class="badge {{ s.action | lower }}">{{ s.action }}</span>
+        </div>
+
+        <div class="desc">
+          {{ s.strategy_label }} &nbsp;·&nbsp; {{ s.timeframe }} &nbsp;·&nbsp; ${{ s.price }}
+        </div>
+
+        <div style="font-size:12px;color:#8b949e;display:flex;justify-content:space-between;margin-top:8px">
+          <span>Claude confidence</span>
+          <span>{{ s.score }}/10</span>
+        </div>
+        <div class="score-bar-bg">
+          <div class="score-bar" style="width:{{ s.score * 10 }}%"></div>
+        </div>
+
+        <div class="analysis">{{ s.analysis }}</div>
+
+        <div style="font-size:11px;color:#484f58;margin-top:8px">
+          {{ s.timestamp }} &nbsp;·&nbsp; Risk: {{ s.risk }}
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty">
+      Waiting for TradingView alerts...<br>
+      <small style="color:#484f58">Add Pine Scripts to your charts and set up webhook alerts.</small>
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

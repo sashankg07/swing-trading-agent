@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h1>Closed Position History</h1>
+<p class="sub">
+  {{ history.count }} closed position(s) &nbsp;·&nbsp;
+  Est. realized P&amp;L: <span class="{{ 'pos' if history.realized_total >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(history.realized_total) }}</span>
+  &nbsp;·&nbsp; Stored in <code>data/positions.db</code> (SQLite)
+</p>
+
+<form class="filter-bar" method="get" action="/positions/history">
+  <span style="font-size:12px;color:#64748b;font-weight:600">Quick:</span>
+  <a href="/positions/history?period=today" class="{{ 'active' if period == 'today' }}">Today</a>
+  <a href="/positions/history?period=3d" class="{{ 'active' if period == '3d' }}">3 days</a>
+  <a href="/positions/history?period=week" class="{{ 'active' if period == 'week' }}">This week</a>
+  <a href="/positions/history?period=month" class="{{ 'active' if period == 'month' }}">This month</a>
+  <a href="/positions/history?period=year" class="{{ 'active' if period == 'year' }}">This year</a>
+  <a href="/positions/history" class="{{ 'active' if not period and not start_date }}">All</a>
+  <span style="margin-left:8px;font-size:12px;color:#64748b;font-weight:600">Range:</span>
+  <input type="date" name="start" value="{{ start_date }}" aria-label="Start date">
+  <input type="date" name="end" value="{{ end_date }}" aria-label="End date">
+  <button type="submit">Apply</button>
+</form>
+
+<div class="table-wrap">
+  <table class="positions-table" style="min-width:1100px">
+    <thead>
+      <tr>
+        <th>Symbol</th>
+        <th>Type</th>
+        <th>Category</th>
+        <th>Description</th>
+        <th>Open</th>
+        <th>Close</th>
+        <th>Close price</th>
+        <th>Est. P&amp;L</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in history.entries %}
+      <tr class="{{ 'zebra-a' if loop.index0 % 2 == 0 else 'zebra-b' }}">
+        <td><strong>{{ e.symbol }}</strong></td>
+        <td>{{ e.position_type }}</td>
+        <td>{{ e.tab_category }}</td>
+        <td style="white-space:normal;max-width:280px">{{ e.desc or '—' }}</td>
+        <td>{{ e.open_date_display }}</td>
+        <td>{{ e.close_date_display }}</td>
+        <td>
+          {% if e.needs_close_price %}
+          <span class="badge-pending">needs price</span>
+          {% elif e.close_price is not none %}
+          ${{ '{:,.4f}'.format(e.close_price) }}
+          {% else %}
+          —
+          {% endif %}
+        </td>
+        <td class="{{ 'pos' if e.pnl_est >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(e.pnl_est) }}</td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8" class="empty">No closed positions in this range.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if history.entries|selectattr('needs_close_price')|list|length > 0 %}
+<p class="sub" style="margin-top:12px">
+  Some rows still need close prices.
+  <a href="/positions/close-prices">Enter close prices →</a>
+</p>
+{% endif %}
+
+{% endblock %}

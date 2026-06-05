@@ -1,0 +1,7 @@
+ticker,politician,transaction,date,chamber
+NVDA,Rep. Example A,Purchase,2025-11-01,House
+NVDA,Sen. Example B,Purchase,2025-11-15,Senate
+MSFT,Rep. Example A,Purchase,2025-10-20,House
+AAPL,Rep. Example C,Sale,2025-09-10,House
+GOOGL,Sen. Example B,Purchase,2025-12-01,Senate
+GOOGL,Rep. Example D,Purchase,2025-12-05,House

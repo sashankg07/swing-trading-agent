@@ -1,0 +1,1377 @@
+{% extends "base.html" %}
+
+{% block nav_extras %}
+<div id="ib-error-box" class="error-box error-box--nav" {% if ib_ui.mode != 'error' %}hidden{% endif %}>
+  <div id="ib-error-text">
+    {% if ib_raw_error %}⚠ {{ ib_raw_error }}{% elif error %}⚠ {{ error }}{% endif %}
+  </div>
+  <small id="ib-error-hint">
+    Start IB Gateway/TWS and enable API on {{ ib_host }}:{{ ib_port }} (no cached positions yet).
+  </small>
+  <div class="ib-connect-row">
+    <button type="button" class="ib-connect-btn" id="ib-connect-btn">Connect</button>
+    <span id="ib-connect-msg" class="agent-mini"></span>
+  </div>
+</div>
+<div id="ib-offline-box" class="warn-box warn-box--nav" {% if ib_ui.mode != 'offline_cached' %}hidden{% endif %}>
+  <div id="ib-offline-text">
+    IB Gateway offline — showing cached positions{% if last_ib_sync_display %} (last sync {{ last_ib_sync_display }}){% endif %}.
+  </div>
+  <small id="ib-offline-hint" class="ib-offline-details">
+    Will try ports 4001, 4002, 7496, etc. (configured: {{ ib_port }}). Check Gateway → API → Socket port.
+  </small>
+  <div class="ib-connect-row">
+    <button type="button" class="ib-connect-btn" id="ib-connect-btn-offline">Connect</button>
+    <span id="ib-connect-msg-offline" class="agent-mini"></span>
+  </div>
+</div>
+<div id="ib-offline-info" class="info-box info-box--nav" {% if ib_ui.mode != 'offline' %}hidden{% endif %}>
+  Offline — local database.
+</div>
+<div id="ib-sync-status-bar" class="sync-status-bar sync-status-bar--nav" {% if not last_ib_sync_display %}hidden{% endif %}>
+  Last IBKR sync: <strong id="last-ib-sync-span">{{ last_ib_sync_display or '' }}</strong>
+  <span id="ib-connected-port-span" class="neu" style="font-weight:400">{% if ib_connected_port %} · port {{ ib_connected_port }}{% endif %}</span>
+  {% if ib_connected %}
+  <span class="neu" style="font-weight:400"> · {{ ib_sync_interval_min }}m</span>
+  {% endif %}
+</div>
+<button type="button" class="info-icon-btn" id="pos-help-btn" aria-expanded="false" aria-controls="pos-help-panel" title="How to read this table">i</button>
+{% endblock %}
+
+{% block top_bar %}
+<div id="pos-help-panel" class="pos-help-panel" hidden>
+  <p><strong>Capital (approx)</strong> uses widest strike spacing × $100 × lot size (gcd of contract qtys across legs). <strong>Expandable spread rows</strong> use signed net totals: premiums from Σ(IB averageCost × qty); marks from Σ(IB marketValue) — so long and short nets like long call mark − short call mark when sized on the same gcd lot.</p>
+  <p><strong>▲▼ %</strong> beside each strike is unrealized vs that leg&apos;s booked premium (avg cost basis from IB): positive = green‑up chip, negative = red‑down. <strong>Strike chips</strong>: blue = long leg, orange = short. <strong>Pot. max loss @ expiry</strong> is a rough defined‑risk estimate (not broker margin). <strong>P&amp;L tint</strong> uses row % vs cost (green profit, amber loss up to −15%, red deeper loss). <strong>Ticker</strong>, <strong>Days</strong> &amp; <strong>Total P&amp;L</strong> headers sort the table — unknown days sort last. Click a row to open the chart panel (TradingView embed).</p>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<h1>Position Monitor</h1>
+
+<div id="ib-sync-success-banner" class="success-box" hidden role="status">
+  Sync completed successfully.
+</div>
+
+<p class="sub" id="positions-updated-line">
+  <span id="summary-count">{{ positions|length }}</span> position(s) &nbsp;·&nbsp;
+  Source: <strong id="data-source-label">{{ data_source|upper }}</strong> &nbsp;·&nbsp;
+  Updates every {{ poll_interval_sec }}s without reloading the page &nbsp;·&nbsp;
+  Last updated: <span id="last-updated-span">{{ last_updated or 'never' }}</span>
+  &nbsp;·&nbsp; <a href="/positions/history">Closed history</a>
+</p>
+
+<div class="pos-tabs" role="tablist">
+  <a href="/?tab=all" class="{{ 'active' if active_tab == 'all' }}">All</a>
+  <a href="/?tab=puts" class="{{ 'active' if active_tab == 'puts' }}">Puts</a>
+  <a href="/?tab=calls" class="{{ 'active' if active_tab == 'calls' }}">Calls</a>
+  <a href="/?tab=stocks" class="{{ 'active' if active_tab == 'stocks' }}">Stocks</a>
+</div>
+
+{% if pending_close_count > 0 %}
+<div class="warn-box" id="close-price-warn-box">
+  <strong id="close-price-warn-count">{{ pending_close_count }}</strong> closed position(s) need close price(s).
+  <a href="/positions/close-prices">Enter all close prices on one screen →</a>
+</div>
+{% else %}
+<div class="warn-box" id="close-price-warn-box" hidden>
+  <strong id="close-price-warn-count">0</strong> closed position(s) need close price(s).
+  <a href="/positions/close-prices">Enter all close prices on one screen →</a>
+</div>
+{% endif %}
+
+<div class="summary-wrap">
+  <div class="summary" id="positions-summary">
+    <div class="stat">
+      <label>Total Value</label>
+      <div class="val" id="summary-total-value">${{ total_value }}</div>
+    </div>
+    <div class="stat">
+      <label>Total P&amp;L</label>
+      <div class="val {{ 'pos' if total_pnl >= 0 else 'neg' }}" id="summary-total-pnl">${{ total_pnl_fmt }}</div>
+    </div>
+    <div class="stat">
+      <label>Daily P&amp;L</label>
+      <div class="val {{ 'pos' if daily_pnl >= 0 else 'neg' }}" id="summary-daily-pnl">${{ daily_pnl_fmt }}</div>
+    </div>
+    <div class="stat">
+      <label>Positions</label>
+      <div class="val" id="summary-pos-n">{{ positions|length }}</div>
+    </div>
+    <div class="stat">
+      <label>Winners</label>
+      <div class="val pos" id="summary-winners">{{ winners }}/{{ positions|length }}</div>
+    </div>
+  </div>
+  <div class="capital-locked-row" id="capital-locked-row" aria-label="Capital locked by category">
+    <div class="cap-lock-stat">
+      <label>Credit put spreads</label>
+      <div class="cap-lock-val" id="cap-credit-put-spreads">${{ capital_locked_fmt.credit_put_spreads }}</div>
+    </div>
+    <div class="cap-lock-stat">
+      <label>Debit call spreads</label>
+      <div class="cap-lock-val" id="cap-debit-call-spreads">${{ capital_locked_fmt.debit_call_spreads }}</div>
+    </div>
+    <div class="cap-lock-stat">
+      <label>Credit call spreads</label>
+      <div class="cap-lock-val" id="cap-credit-call-spreads">${{ capital_locked_fmt.credit_call_spreads }}</div>
+    </div>
+    <div class="cap-lock-stat">
+      <label>Stocks</label>
+      <div class="cap-lock-val" id="cap-stocks">${{ capital_locked_fmt.stocks }}</div>
+    </div>
+    <div class="cap-lock-stat">
+      <label>Debit calls</label>
+      <div class="cap-lock-val" id="cap-debit-calls">${{ capital_locked_fmt.debit_calls }}</div>
+    </div>
+    <div class="cap-lock-stat">
+      <label>Credit calls</label>
+      <div class="cap-lock-val" id="cap-credit-calls">${{ capital_locked_fmt.credit_calls }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <span><span class="dot" style="background:#22c55e"></span>Profit (&amp; tint)</span>
+  <span><span class="dot" style="background:#eab308"></span>Loss −0.01% … −15%</span>
+  <span><span class="dot" style="background:#dc2626"></span>Loss &gt; −15%</span>
+  <span><span class="dot" style="background:#93c5fd;border:1px solid #3b82f6"></span>Long strike</span>
+  <span><span class="dot" style="background:#fdba74;border:1px solid #ea580c"></span>Short strike</span>
+  <span><span class="qty-circle qty-circle-long" style="min-width:18px;height:18px;font-size:9px">2</span> Long qty</span>
+  <span><span class="qty-circle qty-circle-short" style="min-width:18px;height:18px;font-size:9px">1</span> Short qty</span>
+  <span><span class="ticker-pl-arrow up" style="font-size:11px">▲</span> Win / <span class="ticker-pl-arrow down" style="font-size:11px">▼</span> Loss % of portfolio P&amp;L</span>
+  <span class="neu" style="font-size:11px;margin-left:4px">Sort: <kbd>Ticker</kbd> / <kbd>Days</kbd> / <kbd>Total P&amp;L</kbd>. Highlighted block = cost, mark, daily &amp; total P&amp;L.</span>
+</div>
+
+<div class="table-wrap">
+  <table class="positions-table" id="positions-data-table">
+    <thead>
+      <tr>
+        <th class="expand-col" aria-hidden="true"></th>
+        <th scope="col" class="sortable-th" tabindex="0" data-sort-axis="ticker" id="th-sort-ticker" aria-label="Sort by ticker" title="Sort by symbol (A→Z first click)">
+          Ticker <span class="sort-hint" id="hint-ticker"></span>
+        </th>
+        <th class="strikes-col">Strikes</th>
+        <th class="pnl-group-head pnl-group-start">Total Cost</th>
+        <th class="pnl-group-head">Total Mark</th>
+        <th class="pnl-group-head">Daily P&amp;L</th>
+        <th scope="col" class="pnl-group-head pnl-group-end sortable-th" tabindex="0" data-sort-axis="pnl" id="th-sort-pnl" aria-label="Sort by total P and L" title="Sort by unrealized total P&amp;L (↓ largest first first click)">
+          Total P&amp;L <span class="sort-hint" id="hint-pnl"></span>
+        </th>
+        <th class="date-group-head date-group-start">Open</th>
+        <th class="date-group-head">Expiry</th>
+        <th scope="col" class="date-group-head date-group-end sortable-th" tabindex="0" data-sort-axis="days" id="th-sort-days" aria-label="Sort by days left" title="Sort by days to expiry (↑ fewest first first click)">
+          Days <span class="sort-hint" id="hint-days"></span>
+        </th>
+        <th class="maxloss-head capital-group-head capital-group-start" title="Rough max loss at expiry for defined-risk spreads; long options = premium at risk">Pot. max loss<br/><span style="font-weight:400;font-size:9px;letter-spacing:0;text-transform:none;color:#64748b">@ expiry (est.)</span></th>
+        <th class="capital-group-head capital-group-end">Capital (approx)</th>
+        <th class="cost-per-head">Net prem<br/><span style="font-size:9px;font-weight:500">$/sh‑equiv</span></th>
+        <th>Mark / sh</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% include '_positions_tbody.html' with context %}
+    </tbody>
+  </table>
+</div>
+
+<aside id="pos-flyout" class="pos-flyout" aria-label="Underlying chart and position notes">
+  <div class="pos-flyout-resize-handle" id="pos-flyout-resize" role="separator" aria-orientation="vertical" title="Drag horizontally: widen toward page center, narrow toward screen edge. Drag narrow to collapse to a slim bar.">
+    <span class="pos-flyout-resize-grip" aria-hidden="true"></span>
+  </div>
+  <div class="pos-flyout-inner">
+    <header class="pos-flyout-head">
+      <h2 id="pos-flyout-title">—</h2>
+    </header>
+    <div class="pos-flyout-body">
+      <div class="pos-flyout-tabs" role="tablist">
+        <button type="button" role="tab" id="tab-flyout-underlying" aria-selected="true">Underlying</button>
+        <button type="button" role="tab" id="tab-flyout-perf" aria-selected="false">Position P&amp;L</button>
+      </div>
+      <div id="pane-flyout-underlying" class="pos-flyout-pane is-active" role="tabpanel">
+        <div class="pos-flyout-meta" id="pos-flyout-meta"></div>
+        <div class="pos-flyout-chart-wrap">
+          <svg id="pos-flyout-price-svg" class="pos-flyout-price-svg" viewBox="0 0 400 140" preserveAspectRatio="none" aria-label="Underlying price since open"></svg>
+          <iframe id="pos-flyout-chart" class="pos-flyout-chart" title="TradingView chart" loading="lazy"></iframe>
+        </div>
+        <p class="pos-flyout-note">Gray dashed line = stock price on open date. Green/red line = daily underlying since open (green above entry, red below).</p>
+      </div>
+      <div id="pane-flyout-perf" class="pos-flyout-pane" role="tabpanel">
+        <div class="pos-flyout-perf-head">Position price change since open (mark vs entry, $/unit).</div>
+        <svg id="pos-flyout-perf-svg" class="pos-flyout-perf-svg" viewBox="0 0 400 220" preserveAspectRatio="none"></svg>
+        <p class="pos-flyout-note">X-axis: dates. Y-axis: position mark minus open mark. Stored in SQLite on each IB sync.</p>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<button id="agent-fab" class="agent-fab" title="Chat with position agent" aria-label="Chat with position agent">AI</button>
+
+<section id="agent-chat-panel" class="agent-chat-panel" aria-label="Position agent chat panel">
+  <div class="agent-chat-head">
+    <div class="agent-chat-title">Position Correction Agent</div>
+    <button id="agent-chat-close" class="agent-chat-close" aria-label="Close agent panel">×</button>
+  </div>
+  <div class="agent-chat-body">
+    <label for="agent-position-select">Position</label>
+    <select id="agent-position-select"></select>
+    <div class="agent-mini" id="agent-meta-line">Hourly recommendation: loading...</div>
+    <div id="agent-recommendation" class="agent-rec-box">Loading recommendation...</div>
+    <label for="agent-question">Ask for corrections</label>
+    <textarea id="agent-question" placeholder="What corrections should I make for this position right now?"></textarea>
+    <div class="agent-chat-row">
+      <button id="agent-send-btn" class="agent-chat-send">Send</button>
+      <button id="agent-refresh-btn" class="agent-chat-refresh">Refresh hourly analysis now</button>
+    </div>
+    <div id="agent-answer" class="agent-answer-box">Your answer will appear here.</div>
+  </div>
+</section>
+
+<script type="application/json" id="positions-poll-cfg">{{ {'pollUrl': '/api/positions-dashboard?tab=' ~ active_tab, 'connectUrl': '/api/positions/connect', 'intervalMs': poll_interval_sec * 1000, 'activeTab': active_tab }|tojson }}</script>
+
+<script>
+(function posHelpToggle() {
+  var btn = document.getElementById('pos-help-btn');
+  var panel = document.getElementById('pos-help-panel');
+  if (!btn || !panel) return;
+  btn.addEventListener('click', function () {
+    var open = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+    if (open) panel.setAttribute('hidden', 'hidden');
+    else panel.removeAttribute('hidden');
+  });
+})();
+
+(function positionsTableSortMount() {
+  var table = document.getElementById('positions-data-table');
+  if (!table) return;
+  var tbody = table.querySelector('tbody');
+
+  var SORT_STORAGE_KEY = 'positionsTableSortV1';
+
+  // lastAxis remembers which header was clicked; repeat click toggles dir for that column
+  window._posSort = window._posSort || { lastAxis: null, dirTicker: 1, dirDays: 1, dirPnl: -1 };
+  // dirTicker:+1 ⇒ A→Z; dirDays:+1 ⇒ fewer days nearer top; dirPnl:-1 ⇒ bigger $ PnL nearer top first
+
+  function persistSortState() {
+    try {
+      var st = window._posSort;
+      if (!st.lastAxis) {
+        sessionStorage.removeItem(SORT_STORAGE_KEY);
+        return;
+      }
+      sessionStorage.setItem(
+        SORT_STORAGE_KEY,
+        JSON.stringify({
+          lastAxis: st.lastAxis,
+          dirTicker: st.dirTicker,
+          dirDays: st.dirDays,
+          dirPnl: st.dirPnl
+        })
+      );
+    } catch (e) {}
+  }
+
+  function loadSortState() {
+    try {
+      var raw = sessionStorage.getItem(SORT_STORAGE_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.lastAxis) return null;
+      if (['ticker', 'days', 'pnl'].indexOf(o.lastAxis) === -1) return null;
+      return o;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function rebuildPairs() {
+    var pairs = [];
+    var rows = Array.prototype.slice.call(tbody.children || []);
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r.cells && r.cells.length === 1 && r.cells[0].classList && r.cells[0].classList.contains('empty')) return [];
+      if (r.classList.contains('spread-detail-row')) {
+        if (pairs.length) {
+          var prev = pairs[pairs.length - 1];
+          if (!prev.detail) prev.detail = r;
+        }
+        continue;
+      }
+      var det = null;
+      if (i + 1 < rows.length && rows[i + 1].classList.contains('spread-detail-row')) det = rows[i + 1];
+      pairs.push({ main: r, detail: det });
+      if (det) i++;
+    }
+    return pairs;
+  }
+
+  function applyZebra(pairs) {
+    pairs.forEach(function (pair, idx) {
+      var m = pair.main;
+      m.classList.remove('zebra-a', 'zebra-b');
+      m.classList.add(idx % 2 === 0 ? 'zebra-a' : 'zebra-b');
+    });
+  }
+
+  window.sortPositionsRows = function (axis, opts) {
+    opts = opts || {};
+    var st = window._posSort;
+
+    var pairs = rebuildPairs();
+    if (!pairs.length) return;
+
+    if (!opts.skipToggle && st.lastAxis === axis) {
+      if (axis === 'days') st.dirDays *= -1;
+      else if (axis === 'pnl') st.dirPnl *= -1;
+      else if (axis === 'ticker') st.dirTicker *= -1;
+    }
+    st.lastAxis = axis;
+
+    var dir = axis === 'days' ? st.dirDays : axis === 'pnl' ? st.dirPnl : st.dirTicker;
+
+    pairs.sort(function (A, B) {
+      var aM = A.main,
+        bM = B.main;
+      if (axis === 'days') {
+        var da = parseFloat(aM.dataset.sortDays || '');
+        var db = parseFloat(bM.dataset.sortDays || '');
+        if (da !== da) da = 1e9;
+        if (db !== db) db = 1e9;
+        return (da - db) * dir;
+      }
+      if (axis === 'ticker') {
+        var ta = String(aM.dataset.sortTicker || '');
+        var tb = String(bM.dataset.sortTicker || '');
+        return ta.localeCompare(tb, undefined, { sensitivity: 'base' }) * dir;
+      }
+      var pa = parseFloat(aM.dataset.sortPnl || '');
+      var pb = parseFloat(bM.dataset.sortPnl || '');
+      if (pa !== pa) pa = Number.NEGATIVE_INFINITY;
+      if (pb !== pb) pb = Number.NEGATIVE_INFINITY;
+      return (pa - pb) * dir;
+    });
+
+    pairs.forEach(function (p) {
+      tbody.appendChild(p.main);
+      if (p.detail) tbody.appendChild(p.detail);
+    });
+    applyZebra(pairs);
+
+    refreshSortHints(axis);
+    persistSortState();
+  };
+
+  function refreshSortHints(activeAxis) {
+    var st = window._posSort;
+    var dh = document.getElementById('hint-days');
+    var ph = document.getElementById('hint-pnl');
+    var tht = document.getElementById('hint-ticker');
+    document.querySelectorAll('#positions-data-table th.sortable-th').forEach(function (th) {
+      th.classList.remove('sorted-active');
+    });
+
+    var thTicker = document.getElementById('th-sort-ticker');
+    var thD = document.getElementById('th-sort-days');
+    var thP = document.getElementById('th-sort-pnl');
+    if (thTicker) thTicker.classList.toggle('sorted-active', activeAxis === 'ticker');
+    if (thD) thD.classList.toggle('sorted-active', activeAxis === 'days');
+    if (thP) thP.classList.toggle('sorted-active', activeAxis === 'pnl');
+
+    if (tht) tht.textContent = activeAxis === 'ticker' ? (st.dirTicker > 0 ? '▲' : '▼') : '';
+    if (dh) dh.textContent = activeAxis === 'days' ? (st.dirDays > 0 ? '▲' : '▼') : '';
+    if (ph) ph.textContent = activeAxis === 'pnl' ? (st.dirPnl > 0 ? '▲' : '▼') : '';
+  }
+
+  function bindHeader(axis) {
+    var th =
+      axis === 'days' ? document.getElementById('th-sort-days') : axis === 'pnl'
+        ? document.getElementById('th-sort-pnl')
+        : document.getElementById('th-sort-ticker');
+    if (!th) return;
+
+    function go(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      window.sortPositionsRows(axis);
+    }
+
+    th.addEventListener('click', go);
+    th.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') go(e);
+    });
+  }
+
+  bindHeader('ticker');
+  bindHeader('days');
+  bindHeader('pnl');
+
+  var saved = loadSortState();
+  if (saved) {
+    var st = window._posSort;
+    if (typeof saved.dirTicker === 'number') st.dirTicker = saved.dirTicker;
+    if (typeof saved.dirDays === 'number') st.dirDays = saved.dirDays;
+    if (typeof saved.dirPnl === 'number') st.dirPnl = saved.dirPnl;
+    window.sortPositionsRows(saved.lastAxis, { skipToggle: true });
+  }
+  window._positionsPollTbody = tbody;
+})();
+
+function toggleSpread(detailId, caretId, ev) {
+  if (ev && ev.target && typeof ev.target.closest === 'function') {
+    var n = ev.target;
+    if (n.closest('.no-toggle') || n.closest('button') || n.closest('a')) return;
+  }
+  var row = document.getElementById(detailId);
+  if (!row) return;
+  var open = row.hasAttribute('hidden');
+  if (open) row.removeAttribute('hidden');
+  else row.setAttribute('hidden', 'hidden');
+  var c = caretId ? document.getElementById(caretId) : null;
+  if (c) c.textContent = open ? '\u25BC' : '\u25B6';
+}
+
+(function posFlyoutAndRowClicks() {
+  var table = document.getElementById('positions-data-table');
+  var fly = document.getElementById('pos-flyout');
+  if (!table || !fly) return;
+  var tbody = table.querySelector('tbody');
+  var prev = null;
+  var FLY_TAB_KEY = 'posFlyoutTab';
+  var FLY_W_KEY = 'posFlyoutWidthPx';
+  var FLY_COLLAPSED_KEY = 'posFlyoutCollapsed';
+  var STRIP_W = 56;
+  var COLLAPSE_AT = 96;
+  var MIN_EXPANDED = 280;
+
+  function escHtml(s) {
+    var d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+
+  function setFlyoutTab(which) {
+    var u = document.getElementById('tab-flyout-underlying');
+    var p = document.getElementById('tab-flyout-perf');
+    var pu = document.getElementById('pane-flyout-underlying');
+    var pp = document.getElementById('pane-flyout-perf');
+    if (!u || !p || !pu || !pp) return;
+    var perf = which === 'perf';
+    u.setAttribute('aria-selected', perf ? 'false' : 'true');
+    p.setAttribute('aria-selected', perf ? 'true' : 'false');
+    pu.classList.toggle('is-active', !perf);
+    pp.classList.toggle('is-active', perf);
+    try {
+      sessionStorage.setItem(FLY_TAB_KEY, perf ? 'perf' : 'underlying');
+    } catch (e) {}
+    if (perf && typeof window.drawPosFlyoutPerf === 'function')
+      requestAnimationFrame(function () {
+        var key = fly.dataset.activePosKey || '';
+        var cached = window._posChartCache && key ? window._posChartCache[key] : null;
+        window.drawPosFlyoutPerf(cached);
+      });
+  }
+
+  function applySavedFlyoutWidth() {
+    try {
+      if (localStorage.getItem(FLY_COLLAPSED_KEY) === '1') {
+        fly.classList.add('pos-flyout--collapsed');
+        fly.style.width = STRIP_W + 'px';
+        return;
+      }
+      fly.classList.remove('pos-flyout--collapsed');
+      var w = parseInt(localStorage.getItem(FLY_W_KEY), 10);
+      if (w >= MIN_EXPANDED && !isNaN(w)) {
+        fly.style.width = Math.min(window.innerWidth * 0.94, w) + 'px';
+      } else {
+        fly.style.width = '';
+      }
+    } catch (e) {}
+  }
+
+  function splitSegmentAtEntry(t0, v0, t1, v1, entryY) {
+    if (entryY == null || isNaN(entryY)) {
+      return [{ above: v0 >= entryY, t0: t0, v0: v0, t1: t1, v1: v1 }];
+    }
+    var a0 = v0 >= entryY;
+    var a1 = v1 >= entryY;
+    if (a0 === a1) {
+      return [{ above: a0, t0: t0, v0: v0, t1: t1, v1: v1 }];
+    }
+    var frac = (entryY - v0) / (v1 - v0);
+    var tc = t0 + frac * (t1 - t0);
+    return [
+      { above: a0, t0: t0, v0: v0, t1: tc, v1: entryY },
+      { above: a1, t0: tc, v0: entryY, t1: t1, v1: v1 }
+    ];
+  }
+
+  function drawEntryColoredLine(svg, series, xmap, ymap, entryY) {
+    var ts = series.map(function (pt) { return pt[0]; });
+    var vs = series.map(function (pt) { return pt[1]; });
+    for (var i = 1; i < series.length; i++) {
+      var parts = splitSegmentAtEntry(ts[i - 1], vs[i - 1], ts[i], vs[i], entryY);
+      for (var j = 0; j < parts.length; j++) {
+        var seg = parts[j];
+        var ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        ln.setAttribute('x1', String(xmap(seg.t0)));
+        ln.setAttribute('y1', String(ymap(seg.v0)));
+        ln.setAttribute('x2', String(xmap(seg.t1)));
+        ln.setAttribute('y2', String(ymap(seg.v1)));
+        ln.setAttribute('stroke-width', '2.5');
+        ln.setAttribute('stroke-linecap', 'round');
+        ln.setAttribute('class', seg.above ? 'pos-flyout-price-up' : 'pos-flyout-price-down');
+        svg.appendChild(ln);
+      }
+    }
+  }
+
+  function drawSvgSeries(svg, opts) {
+    if (!svg) return;
+    var series = opts.series || [];
+    var entryY = opts.entryY;
+    var W = opts.width || 400;
+    var H = opts.height || 220;
+    var padL = opts.padL || 44;
+    var padR = opts.padR || 12;
+    var padT = opts.padT || 14;
+    var padB = opts.padB || 36;
+    var stroke = opts.stroke || '#0d9488';
+    var emptyMsg = opts.emptyMsg || 'No history yet.';
+    var yLabel = opts.yLabel || '';
+    var innerW = W - padL - padR;
+    var innerH = H - padT - padB;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    var bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bg.setAttribute('x', '0');
+    bg.setAttribute('y', '0');
+    bg.setAttribute('width', String(W));
+    bg.setAttribute('height', String(H));
+    bg.setAttribute('fill', '#fafafa');
+    svg.appendChild(bg);
+
+    if (series.length < 2) {
+      var tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      tx.setAttribute('x', String(padL));
+      tx.setAttribute('y', String(H / 2));
+      tx.setAttribute('fill', '#64748b');
+      tx.setAttribute('font-size', '12');
+      tx.textContent = series.length ? 'Need one more data point for a line chart.' : emptyMsg;
+      svg.appendChild(tx);
+      return;
+    }
+
+    var ts = series.map(function (pt) { return pt[0]; });
+    var vs = series.map(function (pt) { return pt[1]; });
+    var t0 = ts[0];
+    var t1 = ts[ts.length - 1];
+    var mn = Math.min.apply(null, vs);
+    var mx = Math.max.apply(null, vs);
+    if (entryY != null && !isNaN(entryY)) {
+      mn = Math.min(mn, entryY);
+      mx = Math.max(mx, entryY);
+    }
+    if (mn === mx) {
+      mn -= 1;
+      mx += 1;
+    }
+    var pad = (mx - mn) * 0.08 || 1;
+    mn -= pad;
+    mx += pad;
+
+    function xmap(t) {
+      return padL + ((t - t0) / (t1 - t0 || 1)) * innerW;
+    }
+    function ymap(v) {
+      return padT + (1 - (v - mn) / (mx - mn || 1)) * innerH;
+    }
+
+    var frame = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    frame.setAttribute('stroke', '#e2e8f0');
+    frame.setAttribute('fill', 'none');
+    frame.setAttribute(
+      'd',
+      'M' + padL + ',' + padT + ' L' + (padL + innerW) + ',' + padT + ' L' + (padL + innerW) + ',' + (padT + innerH) + ' L' + padL + ',' + (padT + innerH) + ' Z'
+    );
+    svg.appendChild(frame);
+
+    if (entryY != null && !isNaN(entryY)) {
+      var ey = ymap(entryY);
+      var el = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      el.setAttribute('x1', String(padL));
+      el.setAttribute('x2', String(padL + innerW));
+      el.setAttribute('y1', String(ey));
+      el.setAttribute('y2', String(ey));
+      el.setAttribute('class', 'pos-flyout-entry-line');
+      svg.appendChild(el);
+      var et = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      et.setAttribute('x', String(padL + 4));
+      et.setAttribute('y', String(Math.max(padT + 10, ey - 4)));
+      et.setAttribute('class', 'pos-flyout-entry-tag');
+      et.textContent = 'Open day $' + entryY.toFixed(2);
+      svg.appendChild(et);
+    }
+
+    if (mn < 0 && mx > 0 && opts.zeroLine) {
+      var zy = ymap(0);
+      var zl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      zl.setAttribute('x1', String(padL));
+      zl.setAttribute('x2', String(padL + innerW));
+      zl.setAttribute('y1', String(zy));
+      zl.setAttribute('y2', String(zy));
+      zl.setAttribute('stroke', '#94a3b8');
+      zl.setAttribute('stroke-dasharray', '4 3');
+      svg.appendChild(zl);
+    }
+
+    if (opts.entryColorLine && entryY != null && !isNaN(entryY)) {
+      drawEntryColoredLine(svg, series, xmap, ymap, entryY);
+    } else {
+      var d = '';
+      for (var i = 0; i < series.length; i++) {
+        var x = xmap(ts[i]);
+        var y = ymap(vs[i]);
+        d += (i ? ' L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1);
+      }
+      var pl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      pl.setAttribute('d', d);
+      pl.setAttribute('fill', 'none');
+      pl.setAttribute('stroke', stroke);
+      pl.setAttribute('stroke-width', '2');
+      svg.appendChild(pl);
+    }
+
+    if (yLabel) {
+      var tlab = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      tlab.setAttribute('x', String(padL));
+      tlab.setAttribute('y', String(H - 8));
+      tlab.setAttribute('fill', '#64748b');
+      tlab.setAttribute('font-size', '10');
+      tlab.textContent = yLabel;
+      svg.appendChild(tlab);
+    }
+
+    if (opts.xAxisDates && series.length >= 2) {
+      function fmtDate(ms) {
+        var d = new Date(ms);
+        if (isNaN(d.getTime())) return '';
+        return (d.getMonth() + 1) + '/' + d.getDate() + '/' + String(d.getFullYear()).slice(-2);
+      }
+      var tickIdx = [0, Math.floor((series.length - 1) / 2), series.length - 1];
+      var seen = {};
+      tickIdx.forEach(function (idx) {
+        if (seen[idx]) return;
+        seen[idx] = true;
+        var ms = ts[idx];
+        var lbl = fmtDate(ms);
+        if (!lbl) return;
+        var txd = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        var xPos = xmap(ms);
+        txd.setAttribute('x', String(Math.max(padL, Math.min(padL + innerW - 4, xPos - 16))));
+        txd.setAttribute('y', String(H - 6));
+        txd.setAttribute('fill', '#64748b');
+        txd.setAttribute('font-size', '9');
+        txd.textContent = lbl;
+        svg.appendChild(txd);
+      });
+    }
+  }
+
+  window._posChartCache = window._posChartCache || {};
+
+  window.drawPosFlyoutPrice = function (chartData) {
+    var svg = document.getElementById('pos-flyout-price-svg');
+    if (!svg) return;
+    var entry = chartData && chartData.entry_underlying != null ? Number(chartData.entry_underlying) : null;
+    var series = (chartData && chartData.underlying) || [];
+    drawSvgSeries(svg, {
+      series: series,
+      entryY: entry,
+      entryColorLine: entry != null && !isNaN(entry),
+      width: 400,
+      height: 140,
+      padB: 28,
+      stroke: '#2563eb',
+      xAxisDates: true,
+      emptyMsg: 'No underlying price history yet — sync with IBKR to start recording.',
+      yLabel: 'underlying ($)'
+    });
+  };
+
+  window.drawPosFlyoutPerf = function (chartData) {
+    var svg = document.getElementById('pos-flyout-perf-svg');
+    if (!svg || !fly) return;
+    var key = fly.dataset.activePosKey || '';
+    var series =
+      (chartData && (chartData.price_change || chartData.pnl)) ||
+      (window._pnlHist && key && window._pnlHist[key]) ||
+      [];
+    drawSvgSeries(svg, {
+      series: series,
+      width: 400,
+      height: 220,
+      padB: 28,
+      stroke: '#0d9488',
+      zeroLine: true,
+      xAxisDates: true,
+      emptyMsg: 'No position price history yet — sync with IBKR to start recording.',
+      yLabel: 'price change ($)'
+    });
+  };
+
+  function loadPosChartData(key, tr) {
+    if (!key) return;
+    var cached = window._posChartCache[key];
+    if (cached) {
+      window.drawPosFlyoutPrice(cached);
+      window.drawPosFlyoutPerf(cached);
+      return;
+    }
+    var entryFallback = tr ? parseFloat(tr.getAttribute('data-entry-underlying') || '') : NaN;
+    fetch('/api/positions/chart-data?key=' + encodeURIComponent(key), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.entry_underlying == null && !isNaN(entryFallback)) {
+          data.entry_underlying = entryFallback;
+        }
+        window._posChartCache[key] = data;
+        window._pnlHist = window._pnlHist || {};
+        if (data.pnl && data.pnl.length) window._pnlHist[key] = data.price_change || data.pnl;
+        window.drawPosFlyoutPrice(data);
+        var perfPane = document.getElementById('pane-flyout-perf');
+        if (perfPane && perfPane.classList.contains('is-active')) {
+          window.drawPosFlyoutPerf(data);
+        }
+      })
+      .catch(function () {
+        window.drawPosFlyoutPrice({ underlying: [], entry_underlying: isNaN(entryFallback) ? null : entryFallback });
+      });
+  }
+  window.loadPosChartData = loadPosChartData;
+
+  window.openPosFlyout = function (tr) {
+    if (!tr) return;
+    if (prev && prev !== tr) prev.classList.remove('flyout-active-row');
+    prev = tr;
+    tr.classList.add('flyout-active-row');
+
+    var sym = tr.getAttribute('data-symbol') || '—';
+    var tEl = document.getElementById('pos-flyout-title');
+    if (tEl) tEl.textContent = sym;
+
+    fly.dataset.activePosKey = tr.getAttribute('data-pos-key') || '';
+
+    var u = tr.getAttribute('data-underlying') || '';
+    var typ = tr.getAttribute('data-pos-type') || '';
+    var exp = tr.getAttribute('data-expiry') || '';
+    var st = tr.getAttribute('data-structure') || '';
+    var ml = tr.getAttribute('data-max-loss') || '—';
+    var mln = tr.getAttribute('data-max-loss-note') || '';
+    var pnl = tr.getAttribute('data-pnl') || '';
+    var dly = tr.getAttribute('data-daily') || '';
+
+    var html = '';
+    html += '<div class="mrow"><span>Underlying</span><span>' + (u ? '$' + escHtml(u) : '—') + '</span></div>';
+    html += '<div class="mrow"><span>Type</span><span>' + escHtml(typ) + '</span></div>';
+    html += '<div class="mrow"><span>Expiry</span><span>' + escHtml(exp) + '</span></div>';
+    html += '<div class="mrow"><span>Structure</span><span>' + escHtml(st) + '</span></div>';
+    html += '<div class="mrow"><span>Pot. max loss</span><span>' + escHtml(ml) + '</span></div>';
+    if (mln) html += '<div class="mrow"><span></span><span style="font-size:10px;color:#64748b">' + escHtml(mln) + '</span></div>';
+    html += '<div class="mrow"><span>P&amp;L</span><span>$' + escHtml(pnl) + '</span></div>';
+    html += '<div class="mrow"><span>Daily</span><span>$' + escHtml(dly) + '</span></div>';
+    var meta = document.getElementById('pos-flyout-meta');
+    if (meta) meta.innerHTML = html;
+
+    var ch = tr.getAttribute('data-chart-symbol') || ('NASDAQ:' + sym);
+    var ifr = document.getElementById('pos-flyout-chart');
+    if (ifr) {
+      ifr.src =
+        'https://www.tradingview.com/widgetembed/?frameElementId=tv_embed&symbol=' +
+        encodeURIComponent(ch) +
+        '&interval=D&hidesidetoolbar=1&symboledit=0&saveimage=0&hideideas=1&theme=light&style=1&timezone=exchange';
+    }
+
+    fly.classList.remove('pos-flyout--collapsed');
+    try {
+      localStorage.removeItem(FLY_COLLAPSED_KEY);
+    } catch (e) {}
+    applySavedFlyoutWidth();
+    fly.classList.add('pos-flyout--open');
+
+    var tabPref = 'underlying';
+    try {
+      tabPref = sessionStorage.getItem(FLY_TAB_KEY) || 'underlying';
+    } catch (e) {}
+    setFlyoutTab(tabPref === 'perf' ? 'perf' : 'underlying');
+    loadPosChartData(fly.dataset.activePosKey || '', tr);
+  };
+
+  var tabU = document.getElementById('tab-flyout-underlying');
+  var tabP = document.getElementById('tab-flyout-perf');
+  if (tabU)
+    tabU.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setFlyoutTab('underlying');
+    });
+  if (tabP)
+    tabP.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setFlyoutTab('perf');
+    });
+
+  var resize = document.getElementById('pos-flyout-resize');
+  var drag = false;
+  var dragPid = null;
+
+  function widthFromClientX(clientX) {
+    var iw = window.innerWidth;
+    return Math.round(iw - clientX);
+  }
+
+  function applyDragWidth(clientX) {
+    var iw = window.innerWidth;
+    var w = widthFromClientX(clientX);
+    w = Math.min(Math.floor(iw * 0.94), Math.max(STRIP_W, w));
+    if (w <= COLLAPSE_AT) {
+      fly.classList.add('pos-flyout--collapsed');
+      fly.style.width = STRIP_W + 'px';
+    } else {
+      fly.classList.remove('pos-flyout--collapsed');
+      fly.style.width = w + 'px';
+    }
+  }
+
+  function onDragMove(e) {
+    if (!drag) return;
+    e.preventDefault();
+    applyDragWidth(e.clientX);
+  }
+
+  function onDragEnd(e) {
+    if (!drag) return;
+    var capId = e.pointerId != null ? e.pointerId : dragPid;
+    drag = false;
+    dragPid = null;
+    document.body.style.userSelect = '';
+    fly.classList.remove('pos-flyout--dragging');
+    if (resize) {
+      resize.removeEventListener('pointermove', onDragMove);
+      resize.removeEventListener('pointerup', onDragEnd);
+      resize.removeEventListener('pointercancel', onDragEnd);
+    }
+    try {
+      if (fly.classList.contains('pos-flyout--collapsed')) {
+        localStorage.setItem(FLY_COLLAPSED_KEY, '1');
+      } else {
+        localStorage.removeItem(FLY_COLLAPSED_KEY);
+        localStorage.setItem(FLY_W_KEY, String(Math.round(fly.getBoundingClientRect().width)));
+      }
+    } catch (err) {}
+    try {
+      if (resize && capId != null) resize.releasePointerCapture(capId);
+    } catch (err2) {}
+  }
+
+  if (resize) {
+    resize.addEventListener('pointerdown', function (e) {
+      if (!fly.classList.contains('pos-flyout--open')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      drag = true;
+      dragPid = e.pointerId;
+      document.body.style.userSelect = 'none';
+      fly.classList.add('pos-flyout--dragging');
+      try {
+        resize.setPointerCapture(e.pointerId);
+      } catch (err) {}
+      resize.addEventListener('pointermove', onDragMove);
+      resize.addEventListener('pointerup', onDragEnd);
+      resize.addEventListener('pointercancel', onDragEnd);
+    });
+  }
+
+  tbody.addEventListener('click', function (ev) {
+    if (ev.target.closest('a, button, .no-toggle')) return;
+    var tr = ev.target.closest('tr.position-row-main');
+    if (!tr) return;
+    window.openPosFlyout(tr);
+    var did = tr.getAttribute('data-detail-id');
+    if (did) toggleSpread(did, tr.getAttribute('data-caret-id') || '', ev);
+  });
+
+  tbody.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    var tr = ev.target.closest('tr.position-row-main.spread-expandable');
+    if (!tr) return;
+    ev.preventDefault();
+    window.openPosFlyout(tr);
+    var did = tr.getAttribute('data-detail-id');
+    if (did) toggleSpread(did, tr.getAttribute('data-caret-id') || '', ev);
+  });
+
+})();
+
+(function positionsSoftPoll() {
+  var cfgEl = document.getElementById('positions-poll-cfg');
+  if (!cfgEl) return;
+  var cfg = {};
+  try {
+    cfg = JSON.parse(cfgEl.textContent);
+  } catch (e) {
+    return;
+  }
+  var url = cfg.pollUrl || '/api/positions-dashboard';
+  var ms = cfg.intervalMs || 180000;
+
+  function findMainByKey(tb, key) {
+    if (!key || !tb) return null;
+    var all = tb.querySelectorAll('tr.position-row-main');
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].getAttribute('data-pos-key') === key) return all[i];
+    }
+    return null;
+  }
+
+  function updateIbSyncUi(data) {
+    var bar = document.getElementById('ib-sync-status-bar');
+    var span = document.getElementById('last-ib-sync-span');
+    if (data.last_ib_sync_display && bar && span) {
+      span.textContent = data.last_ib_sync_display;
+      bar.removeAttribute('hidden');
+    }
+    var portSpan = document.getElementById('ib-connected-port-span');
+    if (portSpan) {
+      portSpan.textContent = data.ib_connected_port ? ' · port ' + data.ib_connected_port : '';
+    }
+    var errBox = document.getElementById('ib-error-box');
+    var errText = document.getElementById('ib-error-text');
+    var offlineBox = document.getElementById('ib-offline-box');
+    var offlineText = document.getElementById('ib-offline-text');
+    var offlineInfo = document.getElementById('ib-offline-info');
+    var srcLabel = document.getElementById('data-source-label');
+    var ui = data.ib_ui || {};
+    var mode = ui.mode;
+    if (!mode) {
+      var hasCache = !!data.last_ib_sync_display || (data.totals && data.totals.count > 0);
+      mode = data.ib_connected ? 'connected' : data.ib_raw_error ? (hasCache ? 'offline_cached' : 'error') : 'offline';
+    }
+
+    if (errBox) errBox.setAttribute('hidden', 'hidden');
+    if (offlineBox) offlineBox.setAttribute('hidden', 'hidden');
+    if (offlineInfo) offlineInfo.setAttribute('hidden', 'hidden');
+
+    if (mode === 'connected') {
+      if (srcLabel) srcLabel.textContent = 'IBKR';
+      return;
+    }
+
+    if (srcLabel) srcLabel.textContent = 'LOCAL';
+
+    if (mode === 'offline_cached') {
+      if (offlineBox) offlineBox.removeAttribute('hidden');
+      if (offlineText) {
+        var syncTxt = data.last_ib_sync_display ? ' (last sync ' + data.last_ib_sync_display + ')' : '';
+        offlineText.textContent = 'IB Gateway offline — showing cached positions' + syncTxt + '.';
+      }
+      return;
+    }
+
+    if (mode === 'error') {
+      if (data.ib_raw_error && errText) errText.textContent = '\u26A0 ' + data.ib_raw_error;
+      if (errBox) errBox.removeAttribute('hidden');
+      return;
+    }
+
+    if (offlineInfo) offlineInfo.removeAttribute('hidden');
+  }
+
+  function showSyncSuccessBanner() {
+    var banner = document.getElementById('ib-sync-success-banner');
+    if (!banner) return;
+    banner.textContent = 'Sync completed successfully.';
+    banner.removeAttribute('hidden');
+    clearTimeout(window._ibSyncBannerTimer);
+    window._ibSyncBannerTimer = setTimeout(function () {
+      banner.setAttribute('hidden', 'hidden');
+    }, 30000);
+  }
+
+  function updateClosePriceBanner(data) {
+    var box = document.getElementById('close-price-warn-box');
+    var countEl = document.getElementById('close-price-warn-count');
+    if (!box || !countEl) return;
+    var n = 0;
+    if (typeof data.newly_closed_needing_price_count === 'number') {
+      n = data.newly_closed_needing_price_count;
+    } else if (typeof data.pending_close_count === 'number') {
+      n = data.pending_close_count;
+    }
+    countEl.textContent = String(n);
+    if (n > 0) box.removeAttribute('hidden');
+    else box.setAttribute('hidden', 'hidden');
+  }
+
+  window.applyPositionsPollPayload = function (data) {
+    if (!data) return;
+    updateClosePriceBanner(data);
+    updateIbSyncUi(data);
+    var tbody = document.querySelector('#positions-data-table tbody');
+    if (!tbody || data.tbody_html == null) return;
+
+    var wrap = document.querySelector('.table-wrap');
+    var sl = wrap ? wrap.scrollLeft : 0,
+      st = wrap ? wrap.scrollTop : 0;
+
+    var expandedKeys = [];
+    tbody.querySelectorAll('tr.position-row-main').forEach(function (m) {
+      var n = m.nextElementSibling;
+      if (n && n.classList.contains('spread-detail-row') && !n.hasAttribute('hidden')) {
+        var k = m.getAttribute('data-pos-key');
+        if (k) expandedKeys.push(k);
+      }
+    });
+
+    var fly = document.getElementById('pos-flyout');
+    var activeKey = fly ? fly.dataset.activePosKey || '' : '';
+    var flyWasOpen = fly && fly.classList.contains('pos-flyout--open');
+
+    if (data.pnl_history) {
+      window._pnlHist = window._pnlHist || {};
+      Object.keys(data.pnl_history).forEach(function (k) {
+        window._pnlHist[k] = data.pnl_history[k];
+        if (window._posChartCache && window._posChartCache[k]) {
+          window._posChartCache[k].price_change = data.pnl_history[k];
+          window._posChartCache[k].pnl = data.pnl_history[k];
+        }
+      });
+    }
+
+    tbody.innerHTML = data.tbody_html;
+
+    expandedKeys.forEach(function (k) {
+      var row = findMainByKey(tbody, k);
+      if (!row) return;
+      var did = row.getAttribute('data-detail-id');
+      if (did) {
+        var det = document.getElementById(did);
+        if (det) det.removeAttribute('hidden');
+        var cid = row.getAttribute('data-caret-id');
+        var c = cid ? document.getElementById(cid) : null;
+        if (c) c.textContent = '\u25BC';
+      }
+    });
+
+    if (wrap) {
+      wrap.scrollLeft = sl;
+      wrap.scrollTop = st;
+    }
+
+    if (data.last_updated) {
+      var lu = document.getElementById('last-updated-span');
+      if (lu) lu.textContent = data.last_updated;
+    }
+    if (data.totals) {
+      var t = data.totals;
+      function setText(id, v) {
+        var x = document.getElementById(id);
+        if (x && v != null && v !== '') x.textContent = v;
+      }
+      if (t.total_value != null) setText('summary-total-value', '$' + t.total_value);
+      if (t.total_pnl_fmt != null) setText('summary-total-pnl', '$' + t.total_pnl_fmt);
+      if (t.daily_pnl_fmt != null) setText('summary-daily-pnl', '$' + t.daily_pnl_fmt);
+      var pv = document.getElementById('summary-total-pnl');
+      if (pv && typeof t.total_pnl_raw === 'number') {
+        pv.classList.remove('pos', 'neg');
+        pv.classList.add(t.total_pnl_raw >= 0 ? 'pos' : 'neg');
+      }
+      var dv = document.getElementById('summary-daily-pnl');
+      if (dv && typeof t.daily_pnl_raw === 'number') {
+        dv.classList.remove('pos', 'neg');
+        dv.classList.add(t.daily_pnl_raw >= 0 ? 'pos' : 'neg');
+      }
+      if (t.count != null) {
+        setText('summary-pos-n', String(t.count));
+        setText('summary-count', String(t.count));
+      }
+      if (t.winners != null && t.count != null) setText('summary-winners', t.winners + '/' + t.count);
+      if (t.capital_locked) {
+        var capMap = {
+          credit_put_spreads: 'cap-credit-put-spreads',
+          debit_call_spreads: 'cap-debit-call-spreads',
+          credit_call_spreads: 'cap-credit-call-spreads',
+          stocks: 'cap-stocks',
+          debit_calls: 'cap-debit-calls',
+          credit_calls: 'cap-credit-calls'
+        };
+        Object.keys(capMap).forEach(function (k) {
+          if (t.capital_locked[k] != null) setText(capMap[k], '$' + t.capital_locked[k]);
+        });
+      }
+    }
+
+    if (window._posSort && typeof window.sortPositionsRows === 'function') {
+      var saved = null;
+      try {
+        saved = JSON.parse(sessionStorage.getItem('positionsTableSortV1'));
+      } catch (e) {}
+      if (saved && saved.lastAxis) {
+        var st0 = window._posSort;
+        if (typeof saved.dirTicker === 'number') st0.dirTicker = saved.dirTicker;
+        if (typeof saved.dirDays === 'number') st0.dirDays = saved.dirDays;
+        if (typeof saved.dirPnl === 'number') st0.dirPnl = saved.dirPnl;
+        window.sortPositionsRows(saved.lastAxis, { skipToggle: true });
+      }
+    }
+
+    if (flyWasOpen && activeKey) {
+      if (window._posChartCache) delete window._posChartCache[activeKey];
+      if (typeof window.loadPosChartData === 'function') {
+        window.loadPosChartData(activeKey, findMainByKey(tbody, activeKey));
+      }
+    }
+
+    if (flyWasOpen && activeKey && typeof window.openPosFlyout === 'function') {
+      var tr2 = findMainByKey(tbody, activeKey);
+      if (tr2) window.openPosFlyout(tr2);
+      else if (typeof window.drawPosFlyoutPerf === 'function') {
+        var cached = window._posChartCache && activeKey ? window._posChartCache[activeKey] : null;
+        window.drawPosFlyoutPerf(cached);
+      }
+    }
+  };
+
+  function tick() {
+    fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) {
+        return r.json();
+      })
+      .then(window.applyPositionsPollPayload)
+      .catch(function () {});
+  }
+  setInterval(tick, ms);
+
+  var connectBtn = document.getElementById('ib-connect-btn');
+  var connectBtnOffline = document.getElementById('ib-connect-btn-offline');
+  var connectMsg = document.getElementById('ib-connect-msg');
+  var connectMsgOffline = document.getElementById('ib-connect-msg-offline');
+
+  function runIbConnect(btn, msgEl) {
+    if (!btn) return;
+    btn.disabled = true;
+    if (msgEl) msgEl.textContent = 'Connecting to IBKR…';
+    if (connectMsg) connectMsg.textContent = btn === connectBtn ? 'Connecting to IBKR…' : '';
+    if (connectMsgOffline) connectMsgOffline.textContent = btn === connectBtnOffline ? 'Connecting to IBKR…' : '';
+    var connectUrl = cfg.connectUrl || '/api/positions/connect';
+    var tab = cfg.activeTab || 'all';
+    fetch(connectUrl + '?tab=' + encodeURIComponent(tab), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tab: tab })
+    })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          return { ok: r.ok, j: j };
+        });
+      })
+      .then(function (res) {
+        connectBtn.disabled = false;
+        if (connectBtnOffline) connectBtnOffline.disabled = false;
+        if (res.j && typeof window.applyPositionsPollPayload === 'function') {
+          window.applyPositionsPollPayload(res.j);
+        }
+        if (res.ok) {
+          if (connectMsg) connectMsg.textContent = '';
+          if (connectMsgOffline) connectMsgOffline.textContent = '';
+          showSyncSuccessBanner();
+        } else {
+          var shortMsg = 'Could not connect — check IB Gateway API port (often 4001, not 7496).';
+          if (res.j && res.j.ib_connected_port) {
+            shortMsg = 'Connected on port ' + res.j.ib_connected_port;
+          }
+          if (connectMsg) connectMsg.textContent = btn === connectBtn ? shortMsg : '';
+          if (connectMsgOffline) connectMsgOffline.textContent = btn === connectBtnOffline ? shortMsg : '';
+        }
+      })
+      .catch(function () {
+        connectBtn.disabled = false;
+        if (connectBtnOffline) connectBtnOffline.disabled = false;
+        var netMsg = 'Network error';
+        if (connectMsg) connectMsg.textContent = btn === connectBtn ? netMsg : '';
+        if (connectMsgOffline) connectMsgOffline.textContent = btn === connectBtnOffline ? netMsg : '';
+      });
+  }
+
+  if (connectBtn) {
+    connectBtn.addEventListener('click', function () {
+      runIbConnect(connectBtn, connectMsg);
+    });
+  }
+  if (connectBtnOffline) {
+    connectBtnOffline.addEventListener('click', function () {
+      runIbConnect(connectBtnOffline, connectMsgOffline);
+    });
+  }
+})();
+
+(function mountPositionAgentChat() {
+  var fab = document.getElementById('agent-fab');
+  var panel = document.getElementById('agent-chat-panel');
+  var closeBtn = document.getElementById('agent-chat-close');
+  var select = document.getElementById('agent-position-select');
+  var recEl = document.getElementById('agent-recommendation');
+  var answerEl = document.getElementById('agent-answer');
+  var questionEl = document.getElementById('agent-question');
+  var sendBtn = document.getElementById('agent-send-btn');
+  var refreshBtn = document.getElementById('agent-refresh-btn');
+  var metaLine = document.getElementById('agent-meta-line');
+  if (!fab || !panel || !select || !recEl || !answerEl || !questionEl || !sendBtn || !refreshBtn || !metaLine) return;
+
+  var recommendations = {};
+  var selectedKey = '';
+
+  function textFromRow(row) {
+    var symbol = row.getAttribute('data-symbol') || '—';
+    var typ = row.getAttribute('data-pos-type') || '';
+    var exp = row.getAttribute('data-expiry') || '';
+    return symbol + ' · ' + typ + ' · ' + exp;
+  }
+
+  function rebuildPositionChoices() {
+    var tbody = document.querySelector('#positions-data-table tbody');
+    if (!tbody) return;
+    var rows = tbody.querySelectorAll('tr.position-row-main');
+    var html = '';
+    rows.forEach(function (row) {
+      var key = row.getAttribute('data-pos-key');
+      if (!key) return;
+      var label = textFromRow(row);
+      html += '<option value="' + key.replace(/"/g, '&quot;') + '">' + label.replace(/</g, '&lt;') + '</option>';
+    });
+    select.innerHTML = html;
+    if (!selectedKey && select.options.length) selectedKey = select.options[0].value;
+    if (selectedKey) select.value = selectedKey;
+  }
+
+  function renderRecommendation() {
+    var rec = recommendations[selectedKey];
+    if (!rec) {
+      recEl.textContent = 'No recommendation available yet for this position.';
+      return;
+    }
+    var d = rec.decision || {};
+    recEl.textContent =
+      'Stance: ' + (d.stance || '—') +
+      ' | Confidence: ' + (d.confidence != null ? d.confidence : '—') + '\n' +
+      (d.summary || '') + '\n\n' +
+      'Corrections:\n- ' + ((d.corrections || []).join('\n- ') || '—') + '\n\n' +
+      'Risk controls:\n- ' + ((d.risk_controls || []).join('\n- ') || '—');
+  }
+
+  function loadRecommendations() {
+    fetch('/api/agent/recommendations', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        recommendations = (data && data.recommendations) || {};
+        metaLine.textContent = 'Hourly recommendation: ' + ((data && data.last_generated_at) || 'not generated yet');
+        if (!selectedKey && select.options.length) selectedKey = select.options[0].value;
+        renderRecommendation();
+      })
+      .catch(function () {
+        metaLine.textContent = 'Hourly recommendation: unavailable';
+      });
+  }
+
+  function openPanel() {
+    panel.classList.add('agent-chat-panel--open');
+    rebuildPositionChoices();
+    loadRecommendations();
+  }
+
+  function closePanel() {
+    panel.classList.remove('agent-chat-panel--open');
+  }
+
+  function syncSelectionFromFlyout() {
+    var fly = document.getElementById('pos-flyout');
+    if (!fly) return;
+    var key = fly.dataset.activePosKey || '';
+    if (!key) return;
+    selectedKey = key;
+    for (var i = 0; i < select.options.length; i++) {
+      if (select.options[i].value === key) {
+        select.value = key;
+        break;
+      }
+    }
+    renderRecommendation();
+  }
+
+  select.addEventListener('change', function () {
+    selectedKey = select.value || '';
+    renderRecommendation();
+  });
+
+  sendBtn.addEventListener('click', function () {
+    var q = (questionEl.value || '').trim();
+    if (!selectedKey || !q) {
+      answerEl.textContent = 'Choose a position and enter a question.';
+      return;
+    }
+    sendBtn.disabled = true;
+    answerEl.textContent = 'Thinking...';
+    fetch('/api/agent/chat', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ position_key: selectedKey, question: q })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.error) answerEl.textContent = 'Error: ' + data.error;
+        else answerEl.textContent = data.answer || 'No answer returned.';
+      })
+      .catch(function () {
+        answerEl.textContent = 'Failed to reach agent endpoint.';
+      })
+      .finally(function () {
+        sendBtn.disabled = false;
+      });
+  });
+
+  refreshBtn.addEventListener('click', function () {
+    refreshBtn.disabled = true;
+    metaLine.textContent = 'Refreshing hourly recommendation now...';
+    fetch('/api/agent/recommendations/refresh', {
+      method: 'POST',
+      credentials: 'same-origin'
+    })
+      .then(function () { return loadRecommendations(); })
+      .finally(function () { refreshBtn.disabled = false; });
+  });
+
+  fab.addEventListener('click', function () {
+    if (panel.classList.contains('agent-chat-panel--open')) closePanel();
+    else {
+      syncSelectionFromFlyout();
+      openPanel();
+    }
+  });
+  closeBtn.addEventListener('click', closePanel);
+
+  var tbody = document.querySelector('#positions-data-table tbody');
+  if (tbody) {
+    tbody.addEventListener('click', function () {
+      syncSelectionFromFlyout();
+    });
+  }
+
+  rebuildPositionChoices();
+})();
+</script>
+
+{% endblock %}

@@ -1,0 +1,33 @@
+//@version=6
+indicator(title="Simple Moving Averages (12, 22, 55)", shorttitle="SMA Trio", overlay=true)
+
+// === Inputs ===
+shortLength  = input.int(12, minval=1, title="Short-Term SMA Length (12)")
+mediumLength = input.int(22, minval=1, title="Mid-Term SMA Length (22)")
+longLength   = input.int(55, minval=1, title="Long-Term SMA Length (55)")
+
+priceSource = input.source(close, title="Source")
+
+// === Calculations ===
+shortSMA  = ta.sma(priceSource, shortLength)
+mediumSMA = ta.sma(priceSource, mediumLength)
+longSMA   = ta.sma(priceSource, longLength)
+
+// === Plot Colors ===
+// Use intuitive gradient: short = bright blue, mid = orange, long = magenta
+shortColor  = color.new(color.teal, 0)
+mediumColor = color.new(color.orange, 0)
+longColor   = color.new(color.fuchsia, 0)
+
+// === Plotting ===
+plot(shortSMA,  title="Short-Term SMA (12)",  color=shortColor,  linewidth=2)
+plot(mediumSMA, title="Mid-Term SMA (22)",    color=mediumColor, linewidth=2)
+plot(longSMA,   title="Long-Term SMA (55)",   color=longColor,   linewidth=2)
+
+// === Optional Visual Cue ===
+// Highlight background when shorter SMA crosses longer SMA (trend change)
+bullishTrend = ta.crossover(shortSMA, longSMA)
+bearishTrend = ta.crossunder(shortSMA, longSMA)
+
+bgcolor(bullishTrend ? color.new(color.green, 85) :
+       bearishTrend ? color.new(color.red, 85) : na, title="Trend Highlight")

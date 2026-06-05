@@ -1,0 +1,68 @@
+//@version=6
+indicator(title="Simple Moving Averages (12, 22, 55, 150, 200) + Volume", shorttitle="SMA + Vol", overlay=true, max_lines_count=500, max_labels_count=500)
+
+// === Inputs (match ma_12-22-55 pattern; add 150 / 200) ===
+shortLength = input.int(12, minval=1, title="Short-Term SMA Length (12)")
+mediumLength = input.int(22, minval=1, title="Mid-Term SMA Length (22)")
+longLength = input.int(55, minval=1, title="Long-Term SMA Length (55)")
+length150 = input.int(150, minval=1, title="SMA Length (150)")
+length200 = input.int(200, minval=1, title="SMA Length (200)")
+
+priceSource = input.source(close, title="Source")
+
+showVolume = input.bool(true, "Show Volume Overlay")
+volLookback = input.int(100, "Volume Lookback", minval=20)
+volBandPct = input.float(0.20, "Volume Band Height (% of price range)", minval=0.05, maxval=0.60, step=0.01)
+volOffsetPct = input.float(0.25, "Volume Band Offset Below Price Range (%)", minval=0.05, maxval=1.00, step=0.01)
+
+// === Calculations (same as ma_12-22-55: ta.sma on priceSource) ===
+shortSMA = ta.sma(priceSource, shortLength)
+mediumSMA = ta.sma(priceSource, mediumLength)
+longSMA = ta.sma(priceSource, longLength)
+sma150 = ta.sma(priceSource, length150)
+sma200 = ta.sma(priceSource, length200)
+
+// === Plot Colors (12 / 22 / 55 match ma_12-22-55; distinct for 150 / 200) ===
+shortColor = color.new(color.teal, 0)
+mediumColor = color.new(color.orange, 0)
+longColor = color.new(color.fuchsia, 0)
+color150 = color.new(color.yellow, 0)
+color200 = color.new(color.red, 0)
+
+// === Plotting ===
+plot(shortSMA, title="Short-Term SMA (12)", color=shortColor, linewidth=2)
+plot(mediumSMA, title="Mid-Term SMA (22)", color=mediumColor, linewidth=2)
+plot(longSMA, title="Long-Term SMA (55)", color=longColor, linewidth=2)
+plot(sma150, title="SMA (150)", color=color150, linewidth=2)
+plot(sma200, title="SMA (200)", color=color200, linewidth=2)
+
+// === Optional Visual Cue (same as ma_12-22-55) ===
+bullishTrend = ta.crossover(shortSMA, longSMA)
+bearishTrend = ta.crossunder(shortSMA, longSMA)
+
+bgcolor(bullishTrend ? color.new(color.green, 85) : bearishTrend ? color.new(color.red, 85) : na, title="Trend Highlight")
+
+// === Volume overlay (same pane) ===
+highestPrice = ta.highest(high, volLookback)
+lowestPrice = ta.lowest(low, volLookback)
+priceRange = math.max(highestPrice - lowestPrice, syminfo.mintick)
+
+highestVol = math.max(ta.highest(volume, volLookback), 1.0)
+volNormalized = volume / highestVol
+volSma = ta.sma(volume, 20) / highestVol
+
+volBaseRaw = lowestPrice - (priceRange * volOffsetPct)
+volTopRaw = volBaseRaw + (volNormalized * priceRange * volBandPct)
+volSmaTopRaw = volBaseRaw + (volSma * priceRange * volBandPct)
+
+volBaseSeries = showVolume ? volBaseRaw : na
+volTopSeries = showVolume ? volTopRaw : na
+volSmaTopSeries = showVolume ? volSmaTopRaw : na
+
+volColor = close >= open ? color.new(color.green, 75) : color.new(color.red, 75)
+volFillColor = showVolume ? volColor : color.new(color.white, 100)
+
+volBasePlot = plot(volBaseSeries, "Volume Base", color=color.new(color.gray, 100))
+volTopPlot = plot(volTopSeries, "Volume (normalized)", color=color.new(color.white, 100))
+fill(volBasePlot, volTopPlot, color=volFillColor, title="Volume Band")
+plot(volSmaTopSeries, "Volume SMA 20 (normalized)", color=color.new(color.white, 0), linewidth=1)

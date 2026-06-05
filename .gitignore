@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs and runtime data
+*.log
+app.log
+
+# Local trade/state dumps (regenerated at runtime)
+daily_trade_log_*.json
+daily_pnl_baseline.json
+closed_trades_log.json
+trade_analysis_state.json
+watchlist_monitor.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Deleted/backup files
+*.DEL

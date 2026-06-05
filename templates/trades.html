@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h1>Daily Trade Log</h1>
+<p class="sub">
+  Date: {{ trade_date }} &nbsp;·&nbsp;
+  {{ trade_count }} execution(s) &nbsp;·&nbsp;
+  Realized P&amp;L: <span class="{{ 'pos' if realized_total >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(realized_total) }}</span>
+</p>
+
+<p class="sub" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:960px;line-height:1.5">
+  <button type="button" id="trades-backfill-btn" class="agent-chat-refresh">Sync executions from IB (backfill)</button>
+  <span id="trades-backfill-msg" class="agent-mini">
+    Logs are stored locally in this folder:
+    <code style="font-size:10px">daily_trade_log_*.json</code>,
+    <code style="font-size:10px">trade_analysis_state.json</code>,
+    <code style="font-size:10px">closed_trades_log.json</code>.
+    Auto-sync runs when the server starts and every 30&nbsp;minutes.
+    {% if trade_sync.at %}
+    Last IB sync: {{ trade_sync.at }} —
+    fills {{ trade_sync.fills }}, +{{ trade_sync.daily_log_new_rows }} new row(s) today, {{ trade_sync.closed_trades_count }} closed lot(s).
+    {% if trade_sync.error %}<span class="neg">{{ trade_sync.error }}</span>{% endif %}
+    {% endif %}
+  </span>
+</p>
+
+<div class="table-wrap">
+  <table class="positions-table" style="min-width:980px">
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>Symbol</th>
+        <th>Type</th>
+        <th>Detail</th>
+        <th>Side</th>
+        <th>Qty</th>
+        <th>Price</th>
+        <th>Realized P&amp;L</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if trades %}
+        {% for t in trades %}
+        <tr class="{{ 'zebra-a' if loop.index0 % 2 == 0 else 'zebra-b' }}">
+          <td>{{ t.timestamp }}</td>
+          <td><strong>{{ t.symbol }}</strong></td>
+          <td>{{ t.type }}</td>
+          <td>{{ t.detail or '—' }}</td>
+          <td>{{ t.side }}</td>
+          <td>{{ t.qty }}</td>
+          <td>${{ '{:,.4f}'.format(t.price) }}</td>
+          <td class="{{ 'pos' if t.realized_pnl >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(t.realized_pnl) }}</td>
+        </tr>
+        {% endfor %}
+      {% else %}
+      <tr>
+        <td colspan="8" class="empty">No executions logged for today yet.</td>
+      </tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+{% set sections = [
+  ('Today', closed_today),
+  ('Current Week', closed_week),
+  ('Current Month', closed_month)
+] %}
+{% for sec_name, sec in sections %}
+<h1 style="margin-top:18px">Closed Trades (FIFO Ledger) — {{ sec_name }}</h1>
+<p class="sub">
+  {{ sec.count }} closed lot(s) &nbsp;·&nbsp;
+  Realized P&amp;L: <span class="{{ 'pos' if sec.realized_total >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(sec.realized_total) }}</span>
+</p>
+
+<div class="table-wrap" style="margin-bottom:14px">
+  <table class="positions-table" style="min-width:1320px">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Symbol</th>
+        <th>Type</th>
+        <th>Detail</th>
+        <th>Dir</th>
+        <th>Qty</th>
+        <th>Open Date</th>
+        <th>Open Price</th>
+        <th>Close Date</th>
+        <th>Close Price</th>
+        <th>Realized P&amp;L</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if sec.entries %}
+        {% for t in sec.entries %}
+        <tr class="{{ 'zebra-a' if loop.index0 % 2 == 0 else 'zebra-b' }}">
+          <td>{{ t.close_date or '—' }}</td>
+          <td><strong>{{ t.symbol }}</strong></td>
+          <td>{{ t.type }}</td>
+          <td>{{ t.detail or '—' }}</td>
+          <td>{{ t.direction }}</td>
+          <td>{{ t.qty }}</td>
+          <td>{{ t.open_date or '—' }}</td>
+          <td>${{ '{:,.4f}'.format(t.open_price) }}</td>
+          <td>{{ t.close_date or '—' }}</td>
+          <td>${{ '{:,.4f}'.format(t.close_price) }}</td>
+          <td class="{{ 'pos' if t.realized_pnl >= 0 else 'neg' }}">${{ '{:+,.2f}'.format(t.realized_pnl) }}</td>
+        </tr>
+        {% endfor %}
+      {% else %}
+      <tr>
+        <td colspan="11" class="empty">No closed trades matched for {{ sec_name|lower }} yet.</td>
+      </tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+<script>
+(function tradesBackfill() {
+  var btn = document.getElementById('trades-backfill-btn');
+  var msg = document.getElementById('trades-backfill-msg');
+  if (!btn || !msg) return;
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    fetch('/api/trades/backfill', { method: 'POST', credentials: 'same-origin' })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          return { ok: r.ok, j: j };
+        });
+      })
+      .then(function (x) {
+        var j = x.j || {};
+        if (!x.ok || !j.ok) {
+          alert('IB sync failed: ' + (j.error || JSON.stringify(j)));
+          return;
+        }
+        location.reload();
+      })
+      .catch(function () {
+        alert('Could not reach /api/trades/backfill.');
+      })
+      .finally(function () {
+        btn.disabled = false;
+      });
+  });
+})();
+</script>
+
+{% endblock %}

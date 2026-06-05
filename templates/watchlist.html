@@ -1,0 +1,2117 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.wl-wrap{max-width:1280px}
+.wl-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px;align-items:start}
+.wl-card{background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.wl-side{padding:10px;position:sticky;top:12px}
+.wl-title{font-size:12px;color:#475569;font-weight:700;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em}
+.wl-sector-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.wl-sector{display:flex;gap:6px;align-items:center}
+.wl-sector button{border-radius:8px;border:1px solid #cbd5e1;padding:8px 10px;font-size:13px;cursor:pointer}
+.wl-sector .pick{flex:1;background:#f8fafc;color:#334155;text-align:left}
+.wl-sector .pick.active{background:#0d9488;color:#ecfeff;border-color:#0f766e}
+.wl-sector .del{background:#fff1f2;color:#b91c1c;border-color:#fecaca;font-size:11px;padding:7px 8px}
+.wl-add-sector{display:flex;gap:6px;margin-top:10px}
+.wl-add-sector input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:13px}
+.wl-msg{font-size:11px;min-height:1.2em;margin-top:6px}
+.wl-main{min-width:0;padding:12px}
+.wl-meta{font-size:12px;color:#64748b;margin:6px 0 10px}
+.wl-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
+.wl-toolbar label{font-size:11px;color:#64748b;font-weight:600;display:block;margin-bottom:4px}
+.wl-toolbar input{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;min-width:140px}
+.wl-btn{border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #0f766e;background:#0d9488;color:#ecfeff}
+.wl-btn.secondary{background:#fff;color:#334155;border-color:#cbd5e1}
+.wl-btn.danger{background:#fef2f2;color:#b91c1c;border-color:#fca5a5}
+.wl-btn:disabled{opacity:.55;cursor:not-allowed}
+.wl-table-wrap{border:1px solid #cbd5e1;border-radius:10px;overflow:auto}
+.wl-table{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+.wl-table th,.wl-table td{padding:10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+.wl-table thead th{background:#eef6f8;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;z-index:1}
+.wl-sym{font-weight:700;font-size:15px;color:#0f172a;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.wl-sym:hover{color:#0f766e}
+.wl-num{font-variant-numeric:tabular-nums}
+.chk{width:16px;height:16px;cursor:pointer}
+.wl-dir{font-family:system-ui,sans-serif;font-size:15px;font-weight:700;letter-spacing:2px;white-space:nowrap}
+.wl-dir .up{color:#059669}.wl-dir .down{color:#dc2626}.wl-dir .flat{color:#64748b}
+.wl-badge{font-size:10px;padding:2px 8px;border-radius:999px;font-weight:700;display:inline-block}
+.wl-badge.ok{background:#dcfce7;color:#166534}
+.wl-badge.hot{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.wl-badge.err{background:#fee2e2;color:#991b1b}
+.wl-fly{position:fixed;top:0;right:0;height:100vh;width:min(60vw,980px);max-width:96vw;background:#f8fafc;border-left:1px solid #cbd5e1;box-shadow:-6px 0 28px rgba(15,23,42,.12);z-index:240;transform:translateX(100%);transition:transform .22s ease,visibility .22s;visibility:hidden;display:flex;flex-direction:column}
+.wl-fly.open{transform:translateX(0);visibility:visible}
+.wl-f-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#eef6f8;border-bottom:1px solid #cbd5e1}
+.wl-f-title{font-size:15px;font-weight:700;color:#0f172a}
+.wl-f-close{border:none;background:transparent;font-size:22px;cursor:pointer;color:#64748b;line-height:1}
+.wl-f-body{padding:10px 12px;height:calc(100vh - 54px)}
+.wl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:100%}
+.wl-pane{border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-height:220px}
+.wl-pane.focus{grid-column:1/-1;grid-row:1/-1}
+.wl-pane-h{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;font-size:11px;color:#475569;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+.wl-pane-h button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer}
+.wl-pane iframe{width:100%;border:0;flex:1;min-height:180px}
+.wl-grid.focus-mode .wl-pane{display:none}
+.wl-grid.focus-mode .wl-pane.focus{display:flex}
+@media (max-width:1040px){.wl-layout{grid-template-columns:1fr}.wl-side{position:static}.wl-fly{width:min(94vw,980px)}}
+</style>
+
+<div class="wl-wrap">
+  <h1>Watchlist monitor</h1>
+  <p class="sub">Sector watchlist · Click a symbol to open charts (15m / 1h / 4h / 1d)</p>
+  <p class="wl-meta">Last agent poll: <strong id="wlLastPoll">—</strong><span id="wlPollErr" class="neg" style="display:none"></span> · UI refresh every {{ ui_poll_sec }}s</p>
+
+  <div class="wl-layout">
+    <aside class="wl-card wl-side">
+      <div class="wl-title">Sectors</div>
+      <div id="wlSectorList" class="wl-sector-list"></div>
+      <div class="wl-add-sector">
+        <input id="wlSectorInput" type="text" placeholder="Add sector">
+        <button id="wlSectorAddBtn" type="button" class="wl-btn secondary" style="padding:8px 10px">Add</button>
+      </div>
+      <div id="wlSectorMsg" class="wl-msg"></div>
+    </aside>
+
+    <section class="wl-card wl-main">
+      <div style="font-size:14px;font-weight:700;margin-bottom:8px" id="wlSelectedSectorLabel">Selected sector: —</div>
+      <form id="wlAddForm" class="wl-toolbar" autocomplete="off">
+        <div>
+          <label for="wlSymbol">Ticker</label>
+          <input id="wlSymbol" type="text" placeholder="e.g. AAPL" maxlength="20" spellcheck="false">
+        </div>
+        <div>
+          <label for="wlBreak">Breakout price <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+          <input id="wlBreak" type="number" step="any" placeholder="Resistance level">
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button id="wlAddBtn" type="submit" class="wl-btn">Add stock to sector</button>
+          <button id="wlPollNow" type="button" class="wl-btn secondary">Refresh quotes now</button>
+        </div>
+        <div style="flex:1 1 100%"><p id="wlFormMsg" class="wl-msg"></p></div>
+      </form>
+
+      <div style="display:flex;gap:10px;align-items:center;margin:0 0 8px;flex-wrap:wrap">
+        <button type="button" class="wl-btn danger" id="wlBulkDelete" disabled>Delete selected in sector</button>
+        <span class="sub" style="margin:0">Select rows with checkboxes for bulk delete.</span>
+      </div>
+
+      <div class="wl-table-wrap">
+        <table class="wl-table">
+          <thead>
+            <tr>
+              <th style="width:36px">Sel</th>
+              <th style="width:88px">Day / hour</th>
+              <th>Symbol</th>
+              <th>Last</th>
+              <th>Prev close</th>
+              <th>Day Δ%</th>
+              <th>Breakout</th>
+              <th>Status</th>
+              <th>Updated</th>
+              <th style="width:88px"></th>
+            </tr>
+          </thead>
+          <tbody id="wlTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<aside id="wlFly" class="wl-fly" aria-label="Watchlist multi-timeframe chart panel">
+  <div class="wl-f-head">
+    <div class="wl-f-title" id="wlFlyTitle">—</div>
+    <button class="wl-f-close" id="wlFlyClose" aria-label="Close chart panel">×</button>
+  </div>
+  <div class="wl-f-body">
+    <div id="wlGrid" class="wl-grid">
+      <section class="wl-pane" data-int="15"><div class="wl-pane-h"><span>15 min</span><button type="button" class="wlExp">Expand</button></div><iframe loading="lazy"></iframe></section>
+      <section class="wl-pane" data-int="60"><div class="wl-pane-h"><span>1 hour</span><button type="button" class="wlExp">Expand</button></div><iframe loading="lazy"></iframe></section>
+      <section class="wl-pane" data-int="240"><div class="wl-pane-h"><span>4 hour</span><button type="button" class="wlExp">Expand</button></div><iframe loading="lazy"></iframe></section>
+      <section class="wl-pane" data-int="D"><div class="wl-pane-h"><span>1 day</span><button type="button" class="wlExp">Expand</button></div><iframe loading="lazy"></iframe></section>
+    </div>
+  </div>
+</aside>
+
+<script>
+(function(){
+  const UI_POLL_MS = {{ ui_poll_sec|int }} * 1000;
+  const els = (id) => document.getElementById(id);
+  const tbody = els('wlTbody');
+  const lastPollEl = els('wlLastPoll');
+  const pollErrEl = els('wlPollErr');
+  const sectorListEl = els('wlSectorList');
+  const sectorInput = els('wlSectorInput');
+  const sectorMsg = els('wlSectorMsg');
+  const sectorAddBtn = els('wlSectorAddBtn');
+  const selectedSectorLabel = els('wlSelectedSectorLabel');
+  const form = els('wlAddForm');
+  const formMsg = els('wlFormMsg');
+  const bulkBtn = els('wlBulkDelete');
+  const pollNowBtn = els('wlPollNow');
+  const fly = els('wlFly');
+  const flyTitle = els('wlFlyTitle');
+  const flyClose = els('wlFlyClose');
+  const grid = els('wlGrid');
+
+  let state = {entries:[], sectors:[]};
+  let selectedSector = '';
+
+  const esc = (s) => String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const fmtPrice = (x) => (x==null||x==='')?'—':(isFinite(+x)?(+x>=1000?Number(x).toFixed(2):(+x>=1?Number(x).toFixed(4):Number(x).toPrecision(4))):'—');
+  const fmtPct = (x) => (x==null||x==='')?'—':(isFinite(+x)?('<span class="'+(+x>0?'pos':(+x<0?'neg':'neu'))+'">'+((+x>=0?'+':'')+Number(x).toFixed(2)+'%')+'</span>'):'—');
+  const arrow = (d) => d==='up'?'<span class="up">↑</span>':d==='down'?'<span class="down">↓</span>':'<span class="flat">↔</span>';
+
+  function chartUrl(sym, interval){
+    return 'https://www.tradingview.com/widgetembed/?frameElementId=tv_embed&symbol='+
+      encodeURIComponent('NASDAQ:' + sym) +
+      '&interval=' + encodeURIComponent(interval) +
+      '&hidesidetoolbar=1&symboledit=0&saveimage=0&hideideas=1&theme=light&style=1&timezone=exchange';
+  }
+
+  function setFocus(pane){
+    grid.querySelectorAll('.wl-pane').forEach(p => { p.classList.remove('focus'); p.querySelector('.wlExp').textContent='Expand'; });
+    if(pane){ grid.classList.add('focus-mode'); pane.classList.add('focus'); pane.querySelector('.wlExp').textContent='Collapse'; }
+    else { grid.classList.remove('focus-mode'); }
+  }
+
+  function openCharts(sym){
+    if(!sym) return;
+    flyTitle.textContent = sym + ' · Multi-timeframe';
+    grid.querySelectorAll('.wl-pane').forEach(p => {
+      const interval = p.getAttribute('data-int');
+      const ifr = p.querySelector('iframe');
+      if(ifr) ifr.src = chartUrl(sym, interval);
+    });
+    setFocus(null);
+    fly.classList.add('open');
+  }
+
+  function syncBulkState(){ bulkBtn.disabled = tbody.querySelectorAll('.wl-row-chk:checked').length === 0; }
+
+  function render(data){
+    state = data || {entries:[], sectors:[]};
+    const sectors = state.sectors || [];
+    if(!selectedSector || sectors.indexOf(selectedSector) < 0) selectedSector = sectors[0] || '';
+    selectedSectorLabel.textContent = 'Selected sector: ' + (selectedSector || '—');
+
+    sectorListEl.innerHTML = sectors.map(sec => (
+      '<div class="wl-sector">'+
+        '<button type="button" class="pick'+(sec===selectedSector?' active':'')+'" data-sec="'+esc(sec)+'">'+esc(sec)+'</button>'+
+        '<button type="button" class="del" data-del="'+esc(sec)+'">Del</button>'+
+      '</div>'
+    )).join('') || '<div class="sub">No sectors</div>';
+
+    sectorListEl.querySelectorAll('button.pick').forEach(btn => btn.addEventListener('click', () => { selectedSector = btn.getAttribute('data-sec')||''; render(state); }));
+    sectorListEl.querySelectorAll('button.del').forEach(btn => btn.addEventListener('click', () => {
+      const sec = btn.getAttribute('data-del')||'';
+      if(!sec || !confirm('Delete sector "'+sec+'"?')) return;
+      fetch('/api/watchlist/sectors/' + encodeURIComponent(sec), {method:'DELETE'})
+        .then(r => r.json().then(j => ({ok:r.ok, j})))
+        .then(x => { if(!x.ok){ sectorMsg.textContent = x.j.error || 'Delete failed'; sectorMsg.className='wl-msg neg'; return; } refresh(); });
+    }));
+
+    lastPollEl.textContent = data.last_poll_at || '—';
+    if(data.last_poll_error){ pollErrEl.style.display='inline'; pollErrEl.textContent=' · '+data.last_poll_error; }
+    else { pollErrEl.style.display='none'; pollErrEl.textContent=''; }
+
+    const entries = (data.entries||[]).filter(e => (e.sector||'') === selectedSector);
+    if(!entries.length){
+      tbody.innerHTML = '<tr><td colspan="10" class="empty" style="padding:28px">No tickers in this sector yet.</td></tr>';
+    } else {
+      tbody.innerHTML = entries.map(e => {
+        const dir = '<span class="wl-dir">'+arrow(e.day_direction||'sideways')+arrow(e.hour_direction||'sideways')+'</span>';
+        const brk = e.breakout_price==null?'—':fmtPrice(e.breakout_price);
+        let status = '<span class="wl-badge ok">Watching</span>';
+        if(e.last_error) status = '<span class="wl-badge err" title="'+esc(e.last_error)+'">Quote error</span>';
+        else if(e.breakout_price!=null && e.was_above_breakout) status = '<span class="wl-badge hot">At / above breakout</span>';
+        return (
+          '<tr data-id="'+esc(e.id)+'" data-symbol="'+esc(e.symbol)+'">'+
+            '<td><input type="checkbox" class="chk wl-row-chk" aria-label="Select '+esc(e.symbol)+'"></td>'+
+            '<td>'+dir+' <span class="sub" style="font-size:9px">D/H</span></td>'+
+            '<td><span class="wl-sym">'+esc(e.symbol)+'</span></td>'+
+            '<td class="wl-num">'+fmtPrice(e.last_price)+'</td>'+
+            '<td class="wl-num">'+fmtPrice(e.prev_close)+'</td>'+
+            '<td class="wl-num">'+fmtPct(e.day_change_pct)+'</td>'+
+            '<td class="wl-num">'+brk+'</td>'+
+            '<td>'+status+'</td>'+
+            '<td class="sub" style="font-size:11px">'+(e.last_poll_at||'—')+'</td>'+
+            '<td><button type="button" class="wl-btn danger wl-del" data-id="'+esc(e.id)+'" data-symbol="'+esc(e.symbol)+'">Delete</button></td>'+
+          '</tr>'
+        );
+      }).join('');
+    }
+
+    tbody.querySelectorAll('.wl-row-chk').forEach(ch => ch.addEventListener('change', syncBulkState));
+    tbody.querySelectorAll('.wl-del').forEach(btn => btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id'); const sym = btn.getAttribute('data-symbol')||id;
+      if(!id || !confirm('Remove '+sym+' from watchlist?')) return;
+      fetch('/api/watchlist/'+encodeURIComponent(id), {method:'DELETE'})
+        .then(r => r.json().then(j => ({ok:r.ok, j}))).then(x => { if(!x.ok){ alert(x.j.error||'Delete failed'); return; } refresh(); });
+    }));
+    tbody.querySelectorAll('.wl-sym').forEach(s => s.addEventListener('click', () => openCharts(s.textContent||'')));
+    syncBulkState();
+  }
+
+  function refresh(){ return fetch('/api/watchlist').then(r => r.json()).then(render).catch(() => { formMsg.textContent='Could not load watchlist.'; formMsg.className='wl-msg neg'; }); }
+
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault(); formMsg.textContent=''; formMsg.className='wl-msg';
+    const symbol = (els('wlSymbol').value||'').trim();
+    const rawBr = els('wlBreak').value;
+    const payload = {symbol, sector: selectedSector};
+    if(rawBr!=='') payload.breakout_price = rawBr;
+    els('wlAddBtn').disabled = true;
+    fetch('/api/watchlist', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)})
+      .then(r => r.json().then(j => ({ok:r.ok, j})))
+      .then(x => {
+        els('wlAddBtn').disabled = false;
+        if(!x.ok){ formMsg.textContent = x.j.error || 'Add failed'; formMsg.className='wl-msg neg'; return; }
+        formMsg.textContent = 'Added ' + (x.j.entry && x.j.entry.symbol) + ' to ' + selectedSector + '.';
+        formMsg.className='wl-msg pos';
+        els('wlSymbol').value=''; els('wlBreak').value='';
+        refresh();
+      }).catch(() => { els('wlAddBtn').disabled = false; });
+  });
+
+  sectorAddBtn.addEventListener('click', () => {
+    const name = (sectorInput.value||'').trim(); if(!name) return;
+    sectorAddBtn.disabled = true;
+    fetch('/api/watchlist/sectors', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name})})
+      .then(r => r.json().then(j => ({ok:r.ok, j})))
+      .then(x => {
+        sectorAddBtn.disabled = false;
+        if(!x.ok){ sectorMsg.textContent = x.j.error || 'Could not add sector'; sectorMsg.className='wl-msg neg'; return; }
+        sectorMsg.textContent = 'Added sector "'+name+'".'; sectorMsg.className='wl-msg pos';
+        selectedSector = name; sectorInput.value=''; refresh();
+      }).catch(() => { sectorAddBtn.disabled = false; });
+  });
+
+  bulkBtn.addEventListener('click', () => {
+    const ids = [];
+    tbody.querySelectorAll('tr[data-id]').forEach(tr => { const cb = tr.querySelector('.wl-row-chk'); if(cb && cb.checked) ids.push(tr.getAttribute('data-id')); });
+    if(!ids.length) return;
+    if(!confirm('Delete '+ids.length+' ticker(s) from the watchlist?')) return;
+    bulkBtn.disabled = true;
+    fetch('/api/watchlist/delete-bulk', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ids})})
+      .then(r => r.json().then(j => ({ok:r.ok, j})))
+      .then(x => { bulkBtn.disabled=false; if(!x.ok){ alert(x.j.error||'Bulk delete failed'); return; } refresh(); })
+      .catch(() => { bulkBtn.disabled=false; });
+  });
+
+  pollNowBtn.addEventListener('click', () => { pollNowBtn.disabled=true; fetch('/api/watchlist/poll',{method:'POST'}).then(()=>refresh()).finally(()=>{pollNowBtn.disabled=false;}); });
+  flyClose.addEventListener('click', () => { fly.classList.remove('open'); setFocus(null); });
+  grid.querySelectorAll('.wlExp').forEach(btn => btn.addEventListener('click', () => { const p = btn.closest('.wl-pane'); if(!p) return; p.classList.contains('focus') ? setFocus(null) : setFocus(p); }));
+
+  render({{ snapshot | tojson }});
+  setInterval(refresh, UI_POLL_MS);
+})();
+</script>
+
+{% endblock %}
+{% endraw %}
+{% raw %}
+
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.wl-wrap{max-width:1280px}
+.wl-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px;align-items:start}
+.wl-sector-panel{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;box-shadow:0 2px 8px rgba(15,23,42,.04);position:sticky;top:12px}
+.wl-sector-title{font-size:12px;color:#475569;font-weight:700;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em}
+.wl-sector-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.wl-sector-item{display:flex;align-items:center;gap:6px}
+.wl-sector-btn{flex:1;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;padding:8px 10px;text-align:left;cursor:pointer;font-size:13px}
+.wl-sector-btn.active{background:#0d9488;color:#ecfeff;border-color:#0f766e}
+.wl-sector-del{border:1px solid #fecaca;background:#fff1f2;color:#b91c1c;border-radius:8px;padding:7px 8px;font-size:11px;cursor:pointer}
+.wl-sector-add{display:flex;gap:6px;margin-top:10px}
+.wl-sector-add input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:13px}
+.wl-sector-msg{font-size:11px;min-height:1.2em;margin-top:6px}
+.wl-main{min-width:0}
+.wl-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.wl-toolbar label{font-size:11px;color:#64748b;font-weight:600;display:block;margin-bottom:4px}
+.wl-toolbar input[type=text],.wl-toolbar input[type=number]{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;min-width:140px}
+.wl-toolbar .wl-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wl-btn{border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #0f766e;background:#0d9488;color:#ecfeff}
+.wl-btn:hover{background:#0f766e}
+.wl-btn.secondary{background:#fff;color:#334155;border-color:#cbd5e1}
+.wl-btn.secondary:hover{background:#f8fafc}
+.wl-btn.danger{background:#fef2f2;color:#b91c1c;border-color:#fca5a5}
+.wl-btn.danger:hover{background:#fee2e2}
+.wl-btn:disabled{opacity:.55;cursor:not-allowed}
+.wl-meta{font-size:12px;color:#64748b;margin-bottom:10px}
+.wl-alerts{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.wl-alerts h2{font-size:13px;color:#92400e;margin-bottom:8px;font-weight:700}
+.wl-alert-row{font-size:12px;color:#78350f;padding:4px 0;border-bottom:1px solid #fde68a;display:flex;gap:10px;flex-wrap:wrap}
+.wl-alert-row:last-child{border-bottom:none}
+.wl-alert-row .t{color:#64748b;white-space:nowrap}
+.wl-table-wrap{background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;box-shadow:0 4px 12px rgba(15,23,42,.06)}
+.wl-table{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+.wl-table th,.wl-table td{padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+.wl-table thead th{background:#eef6f8;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;z-index:1}
+.wl-table tbody tr:hover td{background:#f8fafc}
+.wl-dir{font-family:system-ui,sans-serif;font-size:15px;font-weight:700;letter-spacing:2px;white-space:nowrap}
+.wl-dir .d-up{color:#059669}.wl-dir .d-down{color:#dc2626}.wl-dir .d-flat{color:#64748b}
+.wl-sym{font-weight:700;font-size:15px;color:#0f172a}
+.wl-num{font-variant-numeric:tabular-nums}
+.wl-badge{font-size:10px;padding:2px 8px;border-radius:999px;font-weight:700;display:inline-block}
+.wl-badge.ok{background:#dcfce7;color:#166534}
+.wl-badge.hot{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.wl-badge.err{background:#fee2e2;color:#991b1b}
+.wl-row-del{font-size:12px;padding:6px 10px}
+.wl-footnote{font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.45}
+.wl-form-msg{font-size:12px;margin-top:6px;min-height:1.2em}
+.wl-form-msg.err{color:#b91c1c}.wl-form-msg.ok{color:#059669}
+.chk{width:16px;height:16px;cursor:pointer}
+.wl-selected-sector{font-size:14px;font-weight:700;color:#0f172a;margin-bottom:8px}
+.wl-sym-link{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.wl-sym-link:hover{color:#0f766e}
+.wl-flyout{position:fixed;top:0;right:0;height:100vh;width:min(60vw,980px);max-width:96vw;min-width:0;background:#f8fafc;border-left:1px solid #cbd5e1;box-shadow:-6px 0 28px rgba(15,23,42,.12);z-index:240;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease,visibility .22s;visibility:hidden}
+.wl-flyout--open{transform:translateX(0);visibility:visible}
+.wl-f-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#eef6f8;border-bottom:1px solid #cbd5e1}
+.wl-f-title{font-size:15px;font-weight:700;color:#0f172a}
+.wl-f-close{border:none;background:transparent;font-size:22px;cursor:pointer;color:#64748b;line-height:1}
+.wl-f-body{padding:10px 12px;display:flex;flex-direction:column;gap:8px;height:calc(100vh - 54px)}
+.wl-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:100%}
+.wl-chart-card{border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-height:220px}
+.wl-chart-card.is-focus{grid-column:1/-1;grid-row:1/-1;min-height:100%}
+.wl-chart-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;font-size:11px;color:#475569;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+.wl-chart-head button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer}
+.wl-chart-head button:hover{background:#f1f5f9}
+.wl-chart{width:100%;border:0;flex:1;min-height:180px}
+.wl-chart-grid.focus-mode .wl-chart-card{display:none}
+.wl-chart-grid.focus-mode .wl-chart-card.is-focus{display:flex}
+@media (max-width:1040px){.wl-layout{grid-template-columns:1fr}.wl-sector-panel{position:static}.wl-flyout{width:min(94vw,980px)}}
+</style>
+
+<div class="wl-wrap">
+  <h1>Watchlist monitor</h1>
+  <p class="sub">
+    Hourly quote poll (Yahoo Finance) · Day direction vs prior close · Hour direction vs last poll · Breakout alerts when price crosses your level
+  </p>
+
+  <p class="wl-meta" id="wlMeta">
+    Last agent poll: <strong id="wlLastPoll">—</strong>
+    <span id="wlPollErr" class="neg" style="display:none"></span>
+    · UI refresh every {{ ui_poll_sec }}s
+  </p>
+
+  <div class="wl-alerts" id="wlAlertsBox" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
+      <h2 style="margin:0">Alerts</h2>
+      <button type="button" class="wl-btn secondary" id="wlClearAlerts" style="padding:6px 12px;font-size:12px">Clear alerts</button>
+    </div>
+    <div id="wlAlertsList"></div>
+  </div>
+
+  <div class="wl-layout">
+    <aside class="wl-sector-panel">
+      <div class="wl-sector-title">Sectors</div>
+      <div id="wlSectorList" class="wl-sector-list"></div>
+      <div class="wl-sector-add">
+        <input type="text" id="wlSectorInput" placeholder="Add sector">
+        <button type="button" class="wl-btn secondary" id="wlSectorAddBtn" style="padding:8px 10px">Add</button>
+      </div>
+      <div class="wl-sector-msg" id="wlSectorMsg"></div>
+    </aside>
+
+    <section class="wl-main">
+      <div class="wl-selected-sector" id="wlSelectedSectorLabel">Selected sector: —</div>
+
+      <form class="wl-toolbar" id="wlAddForm" autocomplete="off">
+        <div>
+          <label for="wlSymbol">Ticker</label>
+          <input type="text" id="wlSymbol" name="symbol" placeholder="e.g. AAPL" maxlength="20" spellcheck="false">
+        </div>
+        <div>
+          <label for="wlBreak">Breakout price <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+          <input type="number" step="any" id="wlBreak" name="breakout_price" placeholder="Resistance level">
+        </div>
+        <div class="wl-actions">
+          <button type="submit" class="wl-btn" id="wlAddBtn">Add stock to sector</button>
+          <button type="button" class="wl-btn secondary" id="wlPollNow">Refresh quotes now</button>
+        </div>
+        <div style="flex:1 1 100%">
+          <p class="wl-form-msg" id="wlFormMsg"></p>
+        </div>
+      </form>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <button type="button" class="wl-btn danger" id="wlBulkDelete" disabled>Delete selected in sector</button>
+        <span class="sub" style="margin:0">Select rows with the checkboxes, then delete in one action.</span>
+      </div>
+
+      <div class="wl-table-wrap">
+        <table class="wl-table" id="wlTable">
+          <thead>
+            <tr>
+              <th style="width:36px"><span class="sub" title="Select for bulk delete">Sel</span></th>
+              <th style="width:88px">Day / hour</th>
+              <th>Symbol</th>
+              <th>Last</th>
+              <th>Prev close</th>
+              <th>Day Δ%</th>
+              <th>Breakout</th>
+              <th>Status</th>
+              <th>Updated</th>
+              <th style="width:88px"></th>
+            </tr>
+          </thead>
+          <tbody id="wlTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <p class="wl-footnote">
+    Click a symbol to open a chart panel (15m / 1h / 4h / 1d). You can expand a panel and collapse back to all four views.
+  </p>
+</div>
+
+<aside id="wlFlyout" class="wl-flyout" aria-label="Watchlist multi-timeframe chart panel">
+  <div class="wl-f-head">
+    <div class="wl-f-title" id="wlFlyoutTitle">—</div>
+    <button class="wl-f-close" id="wlFlyoutClose" aria-label="Close chart panel">×</button>
+  </div>
+  <div class="wl-f-body">
+    <div class="wl-chart-grid" id="wlChartGrid">
+      <section class="wl-chart-card" data-int="15">
+        <div class="wl-chart-head"><span>15 min</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="60">
+        <div class="wl-chart-head"><span>1 hour</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="240">
+        <div class="wl-chart-head"><span>4 hour</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="D">
+        <div class="wl-chart-head"><span>1 day</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<script>
+(function(){
+  const UI_POLL_MS = {{ ui_poll_sec|int }} * 1000;
+  const tbody = document.getElementById('wlTbody');
+  const lastPollEl = document.getElementById('wlLastPoll');
+  const pollErrEl = document.getElementById('wlPollErr');
+  const alertsBox = document.getElementById('wlAlertsBox');
+  const alertsList = document.getElementById('wlAlertsList');
+  const form = document.getElementById('wlAddForm');
+  const formMsg = document.getElementById('wlFormMsg');
+  const bulkBtn = document.getElementById('wlBulkDelete');
+  const pollNowBtn = document.getElementById('wlPollNow');
+  const clearAlertsBtn = document.getElementById('wlClearAlerts');
+  const sectorListEl = document.getElementById('wlSectorList');
+  const sectorInput = document.getElementById('wlSectorInput');
+  const sectorMsg = document.getElementById('wlSectorMsg');
+  const sectorAddBtn = document.getElementById('wlSectorAddBtn');
+  const selectedSectorLabel = document.getElementById('wlSelectedSectorLabel');
+  const flyout = document.getElementById('wlFlyout');
+  const flyoutTitle = document.getElementById('wlFlyoutTitle');
+  const flyoutClose = document.getElementById('wlFlyoutClose');
+  const chartGrid = document.getElementById('wlChartGrid');
+  let state = {entries:[], sectors:[]};
+  let selectedSector = '';
+
+  function arrow(dir, cls){
+    const c = cls || '';
+    if(dir === 'up') return '<span class="'+c+' d-up" title="Up">↑</span>';
+    if(dir === 'down') return '<span class="'+c+' d-down" title="Down">↓</span>';
+    return '<span class="'+c+' d-flat" title="Sideways">↔</span>';
+  }
+  function fmtPrice(x){
+    if(x === null || x === undefined || x === '') return '—';
+    const n = Number(x);
+    if(!isFinite(n)) return '—';
+    if(Math.abs(n) >= 1000) return n.toFixed(2);
+    if(Math.abs(n) >= 1) return n.toFixed(4);
+    return n.toPrecision(4);
+  }
+  function fmtPct(x){
+    if(x === null || x === undefined || x === '') return '—';
+    const n = Number(x);
+    if(!isFinite(n)) return '—';
+    const s = (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+    return '<span class="'+(n>0?'pos':(n<0?'neg':'neu'))+'">'+s+'</span>';
+  }
+  function escAttr(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  }
+  function renderRow(e){
+    const day = e.day_direction || 'sideways';
+    const hour = e.hour_direction || 'sideways';
+    const dirHtml = '<span class="wl-dir" title="Day / hour">'+arrow(day)+arrow(hour)+'</span>';
+    const brk = e.breakout_price;
+    const brkStr = (brk === null || brk === undefined) ? '—' : fmtPrice(brk);
+    let status = '<span class="wl-badge ok">Watching</span>';
+    if(e.last_error){
+      status = '<span class="wl-badge err" title="'+String(e.last_error).replace(/"/g,'&quot;')+'">Quote error</span>';
+    } else if(brk !== null && brk !== undefined && e.was_above_breakout){
+      status = '<span class="wl-badge hot">At / above breakout</span>';
+    }
+    return (
+      '<tr data-id="'+escAttr(e.id)+'" data-symbol="'+escAttr(e.symbol)+'">'+
+        '<td><input type="checkbox" class="chk wl-row-chk" aria-label="Select '+escAttr(e.symbol)+'"></td>'+
+        '<td>'+dirHtml+' <span class="sub" style="font-size:9px">D/H</span></td>'+
+        '<td><span class="wl-sym wl-sym-link">'+e.symbol+'</span></td>'+
+        '<td class="wl-num">'+fmtPrice(e.last_price)+'</td>'+
+        '<td class="wl-num">'+fmtPrice(e.prev_close)+'</td>'+
+        '<td class="wl-num">'+fmtPct(e.day_change_pct)+'</td>'+
+        '<td class="wl-num">'+brkStr+'</td>'+
+        '<td>'+status+'</td>'+
+        '<td class="sub" style="font-size:11px">'+(e.last_poll_at || '—')+'</td>'+
+        '<td><button type="button" class="wl-btn danger wl-row-del" data-id="'+escAttr(e.id)+'" data-symbol="'+escAttr(e.symbol)+'">Delete</button></td>'+
+      '</tr>'
+    );
+  }
+  function syncBulkState(){
+    const n = tbody.querySelectorAll('.wl-row-chk:checked').length;
+    bulkBtn.disabled = n === 0;
+  }
+  function render(data){
+    state = data || {entries:[], sectors:[]};
+    const sectors = state.sectors || [];
+    if(!selectedSector || sectors.indexOf(selectedSector) < 0){
+      selectedSector = sectors.length ? sectors[0] : '';
+    }
+    selectedSectorLabel.textContent = 'Selected sector: ' + (selectedSector || '—');
+    sectorListEl.innerHTML = sectors.map(function(sec){
+      const safe = escAttr(sec);
+      const active = sec === selectedSector ? ' active' : '';
+      return '<div class="wl-sector-item"><button type="button" class="wl-sector-btn'+active+'" data-sector="'+safe+'">'+sec+'</button><button type="button" class="wl-sector-del" data-del-sector="'+safe+'">Del</button></div>';
+    }).join('') || '<div class="sub">No sectors</div>';
+    sectorListEl.querySelectorAll('.wl-sector-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        selectedSector = btn.getAttribute('data-sector') || '';
+        render(state);
+      });
+    });
+    sectorListEl.querySelectorAll('.wl-sector-del').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        const sec = btn.getAttribute('data-del-sector') || '';
+        if(!sec || !confirm('Delete sector \"'+sec+'\"?')) return;
+        fetch('/api/watchlist/sectors/' + encodeURIComponent(sec), {method:'DELETE'})
+          .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+          .then(function(x){
+            if(!x.ok){
+              sectorMsg.textContent = x.j.error || 'Delete failed';
+              sectorMsg.className = 'wl-sector-msg neg';
+              return;
+            }
+            refresh();
+          });
+      });
+    });
+
+    lastPollEl.textContent = data.last_poll_at || '—';
+    if(data.last_poll_error){
+      pollErrEl.style.display = 'inline';
+      pollErrEl.textContent = ' · ' + data.last_poll_error;
+    } else {
+      pollErrEl.style.display = 'none';
+      pollErrEl.textContent = '';
+    }
+    const alerts = data.alerts || [];
+    if(alerts.length){
+      alertsBox.style.display = 'block';
+      alertsList.innerHTML = alerts.map(function(a){
+        return '<div class="wl-alert-row"><span class="t">'+a.at+'</span><strong>'+a.symbol+'</strong><span>'+a.message+'</span></div>';
+      }).join('');
+    } else {
+      alertsBox.style.display = 'none';
+      alertsList.innerHTML = '';
+    }
+    const entries = (data.entries || []).filter(function(e){ return (e.sector || '') === selectedSector; });
+    if(entries.length === 0){
+      tbody.innerHTML = '<tr><td colspan="10" class="empty" style="padding:28px">No tickers in this sector yet.</td></tr>';
+    } else {
+      tbody.innerHTML = entries.map(renderRow).join('');
+    }
+    tbody.querySelectorAll('.wl-row-chk').forEach(function(ch){
+      ch.addEventListener('change', syncBulkState);
+    });
+    tbody.querySelectorAll('.wl-row-del').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        const id = btn.getAttribute('data-id');
+        const sym = btn.getAttribute('data-symbol') || id;
+        if(!id || !confirm('Remove ' + sym + ' from watchlist?')) return;
+        fetch('/api/watchlist/'+encodeURIComponent(id), {method:'DELETE'})
+          .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+          .then(function(x){
+            if(!x.ok){ alert(x.j.error || 'Delete failed'); return; }
+            refresh();
+          });
+      });
+    });
+    tbody.querySelectorAll('.wl-sym-link').forEach(function(sym){
+      sym.addEventListener('click', function(){
+        const tr = sym.closest('tr[data-symbol]');
+        if(!tr) return;
+        openCharts(tr.getAttribute('data-symbol') || '');
+      });
+    });
+    syncBulkState();
+  }
+  function refresh(){
+    return fetch('/api/watchlist').then(function(r){ return r.json(); }).then(render).catch(function(){
+      formMsg.textContent = 'Could not load watchlist.';
+      formMsg.className = 'wl-form-msg err';
+    });
+  }
+  function chartUrl(sym, interval){
+    return 'https://www.tradingview.com/widgetembed/?frameElementId=tv_embed&symbol=' +
+      encodeURIComponent('NASDAQ:' + sym) +
+      '&interval=' + encodeURIComponent(interval) +
+      '&hidesidetoolbar=1&symboledit=0&saveimage=0&hideideas=1&theme=light&style=1&timezone=exchange';
+  }
+  function setFocus(card){
+    const cards = chartGrid.querySelectorAll('.wl-chart-card');
+    cards.forEach(function(c){
+      c.classList.remove('is-focus');
+      const btn = c.querySelector('.wl-expand-btn');
+      if(btn) btn.textContent = 'Expand';
+    });
+    if(card){
+      chartGrid.classList.add('focus-mode');
+      card.classList.add('is-focus');
+      const b = card.querySelector('.wl-expand-btn');
+      if(b) b.textContent = 'Collapse';
+    } else {
+      chartGrid.classList.remove('focus-mode');
+    }
+  }
+  function openCharts(sym){
+    if(!sym) return;
+    flyoutTitle.textContent = sym + ' · Multi-timeframe';
+    chartGrid.querySelectorAll('.wl-chart-card').forEach(function(card){
+      const interval = card.getAttribute('data-int');
+      const ifr = card.querySelector('iframe');
+      if(ifr) ifr.src = chartUrl(sym, interval);
+    });
+    setFocus(null);
+    flyout.classList.add('wl-flyout--open');
+  }
+
+  form.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    formMsg.textContent = '';
+    formMsg.className = 'wl-form-msg';
+    const symbol = (document.getElementById('wlSymbol').value || '').trim();
+    const rawBr = document.getElementById('wlBreak').value;
+    const payload = { symbol: symbol, sector: selectedSector };
+    if(rawBr !== '') payload.breakout_price = rawBr;
+    const btn = document.getElementById('wlAddBtn');
+    btn.disabled = true;
+    fetch('/api/watchlist', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(function(r){
+      return r.json().then(function(j){ return {ok:r.ok, j:j}; });
+    }).then(function(x){
+      btn.disabled = false;
+      if(!x.ok){
+        formMsg.textContent = x.j.error || 'Add failed';
+        formMsg.className = 'wl-form-msg err';
+        return;
+      }
+      formMsg.textContent = 'Added ' + (x.j.entry && x.j.entry.symbol) + ' to ' + selectedSector + '.';
+      formMsg.className = 'wl-form-msg ok';
+      document.getElementById('wlSymbol').value = '';
+      document.getElementById('wlBreak').value = '';
+      refresh();
+    }).catch(function(){
+      btn.disabled = false;
+      formMsg.textContent = 'Network error.';
+      formMsg.className = 'wl-form-msg err';
+    });
+  });
+
+  sectorAddBtn.addEventListener('click', function(){
+    const name = (sectorInput.value || '').trim();
+    if(!name) return;
+    sectorAddBtn.disabled = true;
+    fetch('/api/watchlist/sectors', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: name})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(x){
+        sectorAddBtn.disabled = false;
+        if(!x.ok){
+          sectorMsg.textContent = x.j.error || 'Could not add sector';
+          sectorMsg.className = 'wl-sector-msg neg';
+          return;
+        }
+        sectorMsg.textContent = 'Added sector \"' + name + '\".';
+        sectorMsg.className = 'wl-sector-msg pos';
+        selectedSector = name;
+        sectorInput.value = '';
+        refresh();
+      }).catch(function(){
+        sectorAddBtn.disabled = false;
+      });
+  });
+
+  bulkBtn.addEventListener('click', function(){
+    const ids = [];
+    tbody.querySelectorAll('tr[data-id]').forEach(function(tr){
+      const cb = tr.querySelector('.wl-row-chk');
+      if(cb && cb.checked) ids.push(tr.getAttribute('data-id'));
+    });
+    if(!ids.length) return;
+    if(!confirm('Delete '+ids.length+' ticker(s) from the watchlist?')) return;
+    bulkBtn.disabled = true;
+    fetch('/api/watchlist/delete-bulk', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ids: ids})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(x){
+        bulkBtn.disabled = false;
+        if(!x.ok){ alert(x.j.error || 'Bulk delete failed'); return; }
+        refresh();
+      }).catch(function(){ bulkBtn.disabled = false; });
+  });
+
+  pollNowBtn.addEventListener('click', function(){
+    pollNowBtn.disabled = true;
+    fetch('/api/watchlist/poll', {method:'POST'})
+      .then(function(){ return refresh(); })
+      .finally(function(){ pollNowBtn.disabled = false; });
+  });
+  clearAlertsBtn.addEventListener('click', function(){
+    fetch('/api/watchlist/alerts/clear', {method:'POST'}).then(function(){ return refresh(); });
+  });
+  chartGrid.querySelectorAll('.wl-expand-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      const card = btn.closest('.wl-chart-card');
+      if(!card) return;
+      if(card.classList.contains('is-focus')) setFocus(null);
+      else setFocus(card);
+    });
+  });
+  flyoutClose.addEventListener('click', function(){ flyout.classList.remove('wl-flyout--open'); setFocus(null); });
+
+  render({{ snapshot | tojson }});
+  setInterval(refresh, UI_POLL_MS);
+})();
+</script>
+
+{% endblock %}
+
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.wl-wrap{max-width:1280px}
+.wl-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px;align-items:start}
+.wl-sector-panel{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;box-shadow:0 2px 8px rgba(15,23,42,.04);position:sticky;top:12px}
+.wl-sector-title{font-size:12px;color:#475569;font-weight:700;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em}
+.wl-sector-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.wl-sector-item{display:flex;align-items:center;gap:6px}
+.wl-sector-btn{flex:1;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;padding:8px 10px;text-align:left;cursor:pointer;font-size:13px}
+.wl-sector-btn.active{background:#0d9488;color:#ecfeff;border-color:#0f766e}
+.wl-sector-del{border:1px solid #fecaca;background:#fff1f2;color:#b91c1c;border-radius:8px;padding:7px 8px;font-size:11px;cursor:pointer}
+.wl-sector-add{display:flex;gap:6px;margin-top:10px}
+.wl-sector-add input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:13px}
+.wl-sector-msg{font-size:11px;min-height:1.2em;margin-top:6px}
+.wl-main{min-width:0}
+.wl-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.wl-toolbar label{font-size:11px;color:#64748b;font-weight:600;display:block;margin-bottom:4px}
+.wl-toolbar input[type=text],.wl-toolbar input[type=number]{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;min-width:140px}
+.wl-toolbar .wl-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wl-btn{border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #0f766e;background:#0d9488;color:#ecfeff}
+.wl-btn:hover{background:#0f766e}
+.wl-btn.secondary{background:#fff;color:#334155;border-color:#cbd5e1}
+.wl-btn.secondary:hover{background:#f8fafc}
+.wl-btn.danger{background:#fef2f2;color:#b91c1c;border-color:#fca5a5}
+.wl-btn.danger:hover{background:#fee2e2}
+.wl-btn:disabled{opacity:.55;cursor:not-allowed}
+.wl-meta{font-size:12px;color:#64748b;margin-bottom:10px}
+.wl-alerts{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.wl-alerts h2{font-size:13px;color:#92400e;margin-bottom:8px;font-weight:700}
+.wl-alert-row{font-size:12px;color:#78350f;padding:4px 0;border-bottom:1px solid #fde68a;display:flex;gap:10px;flex-wrap:wrap}
+.wl-alert-row:last-child{border-bottom:none}
+.wl-alert-row .t{color:#64748b;white-space:nowrap}
+.wl-table-wrap{background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;box-shadow:0 4px 12px rgba(15,23,42,.06)}
+.wl-table{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+.wl-table th,.wl-table td{padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+.wl-table thead th{background:#eef6f8;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;z-index:1}
+.wl-table tbody tr:hover td{background:#f8fafc}
+.wl-dir{font-family:system-ui,sans-serif;font-size:15px;font-weight:700;letter-spacing:2px;white-space:nowrap}
+.wl-dir .d-up{color:#059669}.wl-dir .d-down{color:#dc2626}.wl-dir .d-flat{color:#64748b}
+.wl-sym{font-weight:700;font-size:15px;color:#0f172a}
+.wl-num{font-variant-numeric:tabular-nums}
+.wl-badge{font-size:10px;padding:2px 8px;border-radius:999px;font-weight:700;display:inline-block}
+.wl-badge.ok{background:#dcfce7;color:#166534}
+.wl-badge.hot{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.wl-badge.err{background:#fee2e2;color:#991b1b}
+.wl-row-del{font-size:12px;padding:6px 10px}
+.wl-footnote{font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.45}
+.wl-form-msg{font-size:12px;margin-top:6px;min-height:1.2em}
+.wl-form-msg.err{color:#b91c1c}.wl-form-msg.ok{color:#059669}
+.chk{width:16px;height:16px;cursor:pointer}
+.wl-selected-sector{font-size:14px;font-weight:700;color:#0f172a;margin-bottom:8px}
+.wl-sym-link{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.wl-sym-link:hover{color:#0f766e}
+.wl-flyout{position:fixed;top:0;right:0;height:100vh;width:min(60vw,980px);max-width:96vw;min-width:0;background:#f8fafc;border-left:1px solid #cbd5e1;box-shadow:-6px 0 28px rgba(15,23,42,.12);z-index:240;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease,visibility .22s;visibility:hidden}
+.wl-flyout--open{transform:translateX(0);visibility:visible}
+.wl-f-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#eef6f8;border-bottom:1px solid #cbd5e1}
+.wl-f-title{font-size:15px;font-weight:700;color:#0f172a}
+.wl-f-close{border:none;background:transparent;font-size:22px;cursor:pointer;color:#64748b;line-height:1}
+.wl-f-body{padding:10px 12px;display:flex;flex-direction:column;gap:8px;height:calc(100vh - 54px)}
+.wl-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:100%}
+.wl-chart-card{border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-height:220px}
+.wl-chart-card.is-focus{grid-column:1/-1;grid-row:1/-1;min-height:100%}
+.wl-chart-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;font-size:11px;color:#475569;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+.wl-chart-head button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer}
+.wl-chart-head button:hover{background:#f1f5f9}
+.wl-chart{width:100%;border:0;flex:1;min-height:180px}
+.wl-chart-grid.focus-mode .wl-chart-card{display:none}
+.wl-chart-grid.focus-mode .wl-chart-card.is-focus{display:flex}
+@media (max-width:1040px){.wl-layout{grid-template-columns:1fr}.wl-sector-panel{position:static}.wl-flyout{width:min(94vw,980px)}}
+</style>
+
+<div class="wl-wrap">
+  <h1>Watchlist monitor</h1>
+  <p class="sub">
+    Hourly quote poll (Yahoo Finance) · Day direction vs prior close · Hour direction vs last poll · Breakout alerts when price crosses your level
+  </p>
+
+  <p class="wl-meta" id="wlMeta">
+    Last agent poll: <strong id="wlLastPoll">—</strong>
+    <span id="wlPollErr" class="neg" style="display:none"></span>
+    · UI refresh every {{ ui_poll_sec }}s
+  </p>
+
+  <div class="wl-alerts" id="wlAlertsBox" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
+      <h2 style="margin:0">Alerts</h2>
+      <button type="button" class="wl-btn secondary" id="wlClearAlerts" style="padding:6px 12px;font-size:12px">Clear alerts</button>
+    </div>
+    <div id="wlAlertsList"></div>
+  </div>
+
+  <div class="wl-layout">
+    <aside class="wl-sector-panel">
+      <div class="wl-sector-title">Sectors</div>
+      <div id="wlSectorList" class="wl-sector-list"></div>
+      <div class="wl-sector-add">
+        <input type="text" id="wlSectorInput" placeholder="Add sector">
+        <button type="button" class="wl-btn secondary" id="wlSectorAddBtn" style="padding:8px 10px">Add</button>
+      </div>
+      <div class="wl-sector-msg" id="wlSectorMsg"></div>
+    </aside>
+
+    <section class="wl-main">
+      <div class="wl-selected-sector" id="wlSelectedSectorLabel">Selected sector: —</div>
+
+      <form class="wl-toolbar" id="wlAddForm" autocomplete="off">
+        <div>
+          <label for="wlSymbol">Ticker</label>
+          <input type="text" id="wlSymbol" name="symbol" placeholder="e.g. AAPL" maxlength="20" spellcheck="false">
+        </div>
+        <div>
+          <label for="wlBreak">Breakout price <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+          <input type="number" step="any" id="wlBreak" name="breakout_price" placeholder="Resistance level">
+        </div>
+        <div class="wl-actions">
+          <button type="submit" class="wl-btn" id="wlAddBtn">Add stock to sector</button>
+          <button type="button" class="wl-btn secondary" id="wlPollNow">Refresh quotes now</button>
+        </div>
+        <div style="flex:1 1 100%">
+          <p class="wl-form-msg" id="wlFormMsg"></p>
+        </div>
+      </form>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <button type="button" class="wl-btn danger" id="wlBulkDelete" disabled>Delete selected in sector</button>
+        <span class="sub" style="margin:0">Select rows with the checkboxes, then delete in one action.</span>
+      </div>
+
+      <div class="wl-table-wrap">
+        <table class="wl-table" id="wlTable">
+          <thead>
+            <tr>
+              <th style="width:36px"><span class="sub" title="Select for bulk delete">Sel</span></th>
+              <th style="width:88px">Day / hour</th>
+              <th>Symbol</th>
+              <th>Last</th>
+              <th>Prev close</th>
+              <th>Day Δ%</th>
+              <th>Breakout</th>
+              <th>Status</th>
+              <th>Updated</th>
+              <th style="width:88px"></th>
+            </tr>
+          </thead>
+          <tbody id="wlTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <p class="wl-footnote">
+    Click a symbol to open a chart panel (15m / 1h / 4h / 1d). You can expand a panel and collapse back to all four views.
+  </p>
+</div>
+
+<aside id="wlFlyout" class="wl-flyout" aria-label="Watchlist multi-timeframe chart panel">
+  <div class="wl-f-head">
+    <div class="wl-f-title" id="wlFlyoutTitle">—</div>
+    <button class="wl-f-close" id="wlFlyoutClose" aria-label="Close chart panel">×</button>
+  </div>
+  <div class="wl-f-body">
+    <div class="wl-chart-grid" id="wlChartGrid">
+      <section class="wl-chart-card" data-int="15">
+        <div class="wl-chart-head"><span>15 min</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="60">
+        <div class="wl-chart-head"><span>1 hour</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="240">
+        <div class="wl-chart-head"><span>4 hour</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="D">
+        <div class="wl-chart-head"><span>1 day</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<script>
+(function(){
+  const UI_POLL_MS = {{ ui_poll_sec|int }} * 1000;
+  const tbody = document.getElementById('wlTbody');
+  const lastPollEl = document.getElementById('wlLastPoll');
+  const pollErrEl = document.getElementById('wlPollErr');
+  const alertsBox = document.getElementById('wlAlertsBox');
+  const alertsList = document.getElementById('wlAlertsList');
+  const form = document.getElementById('wlAddForm');
+  const formMsg = document.getElementById('wlFormMsg');
+  const bulkBtn = document.getElementById('wlBulkDelete');
+  const pollNowBtn = document.getElementById('wlPollNow');
+  const clearAlertsBtn = document.getElementById('wlClearAlerts');
+  const sectorListEl = document.getElementById('wlSectorList');
+  const sectorInput = document.getElementById('wlSectorInput');
+  const sectorMsg = document.getElementById('wlSectorMsg');
+  const sectorAddBtn = document.getElementById('wlSectorAddBtn');
+  const selectedSectorLabel = document.getElementById('wlSelectedSectorLabel');
+  const flyout = document.getElementById('wlFlyout');
+  const flyoutTitle = document.getElementById('wlFlyoutTitle');
+  const flyoutClose = document.getElementById('wlFlyoutClose');
+  const chartGrid = document.getElementById('wlChartGrid');
+  let state = {entries:[], sectors:[]};
+  let selectedSector = '';
+
+  function arrow(dir, cls){
+    const c = cls || '';
+    if(dir === 'up') return '<span class="'+c+' d-up" title="Up">↑</span>';
+    if(dir === 'down') return '<span class="'+c+' d-down" title="Down">↓</span>';
+    return '<span class="'+c+' d-flat" title="Sideways">↔</span>';
+  }
+  function fmtPrice(x){
+    if(x === null || x === undefined || x === '') return '—';
+    const n = Number(x);
+    if(!isFinite(n)) return '—';
+    if(Math.abs(n) >= 1000) return n.toFixed(2);
+    if(Math.abs(n) >= 1) return n.toFixed(4);
+    return n.toPrecision(4);
+  }
+  function fmtPct(x){
+    if(x === null || x === undefined || x === '') return '—';
+    const n = Number(x);
+    if(!isFinite(n)) return '—';
+    const s = (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+    return '<span class="'+(n>0?'pos':(n<0?'neg':'neu'))+'">'+s+'</span>';
+  }
+  function escAttr(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  }
+  function renderRow(e){
+    const day = e.day_direction || 'sideways';
+    const hour = e.hour_direction || 'sideways';
+    const dirHtml = '<span class="wl-dir" title="Day / hour">'+arrow(day)+arrow(hour)+'</span>';
+    const brk = e.breakout_price;
+    const brkStr = (brk === null || brk === undefined) ? '—' : fmtPrice(brk);
+    let status = '<span class="wl-badge ok">Watching</span>';
+    if(e.last_error){
+      status = '<span class="wl-badge err" title="'+String(e.last_error).replace(/"/g,'&quot;')+'">Quote error</span>';
+    } else if(brk !== null && brk !== undefined && e.was_above_breakout){
+      status = '<span class="wl-badge hot">At / above breakout</span>';
+    }
+    return (
+      '<tr data-id="'+escAttr(e.id)+'" data-symbol="'+escAttr(e.symbol)+'">'+
+        '<td><input type="checkbox" class="chk wl-row-chk" aria-label="Select '+escAttr(e.symbol)+'"></td>'+
+        '<td>'+dirHtml+' <span class="sub" style="font-size:9px">D/H</span></td>'+
+        '<td><span class="wl-sym wl-sym-link">'+e.symbol+'</span></td>'+
+        '<td class="wl-num">'+fmtPrice(e.last_price)+'</td>'+
+        '<td class="wl-num">'+fmtPrice(e.prev_close)+'</td>'+
+        '<td class="wl-num">'+fmtPct(e.day_change_pct)+'</td>'+
+        '<td class="wl-num">'+brkStr+'</td>'+
+        '<td>'+status+'</td>'+
+        '<td class="sub" style="font-size:11px">'+(e.last_poll_at || '—')+'</td>'+
+        '<td><button type="button" class="wl-btn danger wl-row-del" data-id="'+escAttr(e.id)+'" data-symbol="'+escAttr(e.symbol)+'">Delete</button></td>'+
+      '</tr>'
+    );
+  }
+  function syncBulkState(){
+    const n = tbody.querySelectorAll('.wl-row-chk:checked').length;
+    bulkBtn.disabled = n === 0;
+  }
+  function render(data){
+    state = data || {entries:[], sectors:[]};
+    const sectors = state.sectors || [];
+    if(!selectedSector || sectors.indexOf(selectedSector) < 0){
+      selectedSector = sectors.length ? sectors[0] : '';
+    }
+    selectedSectorLabel.textContent = 'Selected sector: ' + (selectedSector || '—');
+    sectorListEl.innerHTML = sectors.map(function(sec){
+      const safe = escAttr(sec);
+      const active = sec === selectedSector ? ' active' : '';
+      return '<div class="wl-sector-item"><button type="button" class="wl-sector-btn'+active+'" data-sector="'+safe+'">'+sec+'</button><button type="button" class="wl-sector-del" data-del-sector="'+safe+'">Del</button></div>';
+    }).join('') || '<div class="sub">No sectors</div>';
+    sectorListEl.querySelectorAll('.wl-sector-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        selectedSector = btn.getAttribute('data-sector') || '';
+        render(state);
+      });
+    });
+    sectorListEl.querySelectorAll('.wl-sector-del').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        const sec = btn.getAttribute('data-del-sector') || '';
+        if(!sec || !confirm('Delete sector \"'+sec+'\"?')) return;
+        fetch('/api/watchlist/sectors/' + encodeURIComponent(sec), {method:'DELETE'})
+          .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+          .then(function(x){
+            if(!x.ok){
+              sectorMsg.textContent = x.j.error || 'Delete failed';
+              sectorMsg.className = 'wl-sector-msg neg';
+              return;
+            }
+            refresh();
+          });
+      });
+    });
+
+    lastPollEl.textContent = data.last_poll_at || '—';
+    if(data.last_poll_error){
+      pollErrEl.style.display = 'inline';
+      pollErrEl.textContent = ' · ' + data.last_poll_error;
+    } else {
+      pollErrEl.style.display = 'none';
+      pollErrEl.textContent = '';
+    }
+    const alerts = data.alerts || [];
+    if(alerts.length){
+      alertsBox.style.display = 'block';
+      alertsList.innerHTML = alerts.map(function(a){
+        return '<div class="wl-alert-row"><span class="t">'+a.at+'</span><strong>'+a.symbol+'</strong><span>'+a.message+'</span></div>';
+      }).join('');
+    } else {
+      alertsBox.style.display = 'none';
+      alertsList.innerHTML = '';
+    }
+    const entries = (data.entries || []).filter(function(e){ return (e.sector || '') === selectedSector; });
+    if(entries.length === 0){
+      tbody.innerHTML = '<tr><td colspan="10" class="empty" style="padding:28px">No tickers in this sector yet.</td></tr>';
+    } else {
+      tbody.innerHTML = entries.map(renderRow).join('');
+    }
+    tbody.querySelectorAll('.wl-row-chk').forEach(function(ch){
+      ch.addEventListener('change', syncBulkState);
+    });
+    tbody.querySelectorAll('.wl-row-del').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        const id = btn.getAttribute('data-id');
+        const sym = btn.getAttribute('data-symbol') || id;
+        if(!id || !confirm('Remove ' + sym + ' from watchlist?')) return;
+        fetch('/api/watchlist/'+encodeURIComponent(id), {method:'DELETE'})
+          .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+          .then(function(x){
+            if(!x.ok){ alert(x.j.error || 'Delete failed'); return; }
+            refresh();
+          });
+      });
+    });
+    tbody.querySelectorAll('.wl-sym-link').forEach(function(sym){
+      sym.addEventListener('click', function(){
+        const tr = sym.closest('tr[data-symbol]');
+        if(!tr) return;
+        openCharts(tr.getAttribute('data-symbol') || '');
+      });
+    });
+    syncBulkState();
+  }
+  function refresh(){
+    return fetch('/api/watchlist').then(function(r){ return r.json(); }).then(render).catch(function(){
+      formMsg.textContent = 'Could not load watchlist.';
+      formMsg.className = 'wl-form-msg err';
+    });
+  }
+  function chartUrl(sym, interval){
+    return 'https://www.tradingview.com/widgetembed/?frameElementId=tv_embed&symbol=' +
+      encodeURIComponent('NASDAQ:' + sym) +
+      '&interval=' + encodeURIComponent(interval) +
+      '&hidesidetoolbar=1&symboledit=0&saveimage=0&hideideas=1&theme=light&style=1&timezone=exchange';
+  }
+  function setFocus(card){
+    const cards = chartGrid.querySelectorAll('.wl-chart-card');
+    cards.forEach(function(c){
+      c.classList.remove('is-focus');
+      const btn = c.querySelector('.wl-expand-btn');
+      if(btn) btn.textContent = 'Expand';
+    });
+    if(card){
+      chartGrid.classList.add('focus-mode');
+      card.classList.add('is-focus');
+      const b = card.querySelector('.wl-expand-btn');
+      if(b) b.textContent = 'Collapse';
+    } else {
+      chartGrid.classList.remove('focus-mode');
+    }
+  }
+  function openCharts(sym){
+    if(!sym) return;
+    flyoutTitle.textContent = sym + ' · Multi-timeframe';
+    chartGrid.querySelectorAll('.wl-chart-card').forEach(function(card){
+      const interval = card.getAttribute('data-int');
+      const ifr = card.querySelector('iframe');
+      if(ifr) ifr.src = chartUrl(sym, interval);
+    });
+    setFocus(null);
+    flyout.classList.add('wl-flyout--open');
+  }
+
+  form.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    formMsg.textContent = '';
+    formMsg.className = 'wl-form-msg';
+    const symbol = (document.getElementById('wlSymbol').value || '').trim();
+    const rawBr = document.getElementById('wlBreak').value;
+    const payload = { symbol: symbol, sector: selectedSector };
+    if(rawBr !== '') payload.breakout_price = rawBr;
+    const btn = document.getElementById('wlAddBtn');
+    btn.disabled = true;
+    fetch('/api/watchlist', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(function(r){
+      return r.json().then(function(j){ return {ok:r.ok, j:j}; });
+    }).then(function(x){
+      btn.disabled = false;
+      if(!x.ok){
+        formMsg.textContent = x.j.error || 'Add failed';
+        formMsg.className = 'wl-form-msg err';
+        return;
+      }
+      formMsg.textContent = 'Added ' + (x.j.entry && x.j.entry.symbol) + ' to ' + selectedSector + '.';
+      formMsg.className = 'wl-form-msg ok';
+      document.getElementById('wlSymbol').value = '';
+      document.getElementById('wlBreak').value = '';
+      refresh();
+    }).catch(function(){
+      btn.disabled = false;
+      formMsg.textContent = 'Network error.';
+      formMsg.className = 'wl-form-msg err';
+    });
+  });
+
+  sectorAddBtn.addEventListener('click', function(){
+    const name = (sectorInput.value || '').trim();
+    if(!name) return;
+    sectorAddBtn.disabled = true;
+    fetch('/api/watchlist/sectors', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: name})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(x){
+        sectorAddBtn.disabled = false;
+        if(!x.ok){
+          sectorMsg.textContent = x.j.error || 'Could not add sector';
+          sectorMsg.className = 'wl-sector-msg neg';
+          return;
+        }
+        sectorMsg.textContent = 'Added sector \"' + name + '\".';
+        sectorMsg.className = 'wl-sector-msg pos';
+        selectedSector = name;
+        sectorInput.value = '';
+        refresh();
+      }).catch(function(){
+        sectorAddBtn.disabled = false;
+      });
+  });
+
+  bulkBtn.addEventListener('click', function(){
+    const ids = [];
+    tbody.querySelectorAll('tr[data-id]').forEach(function(tr){
+      const cb = tr.querySelector('.wl-row-chk');
+      if(cb && cb.checked) ids.push(tr.getAttribute('data-id'));
+    });
+    if(!ids.length) return;
+    if(!confirm('Delete '+ids.length+' ticker(s) from the watchlist?')) return;
+    bulkBtn.disabled = true;
+    fetch('/api/watchlist/delete-bulk', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ids: ids})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(x){
+        bulkBtn.disabled = false;
+        if(!x.ok){ alert(x.j.error || 'Bulk delete failed'); return; }
+        refresh();
+      }).catch(function(){ bulkBtn.disabled = false; });
+  });
+
+  pollNowBtn.addEventListener('click', function(){
+    pollNowBtn.disabled = true;
+    fetch('/api/watchlist/poll', {method:'POST'})
+      .then(function(){ return refresh(); })
+      .finally(function(){ pollNowBtn.disabled = false; });
+  });
+  clearAlertsBtn.addEventListener('click', function(){
+    fetch('/api/watchlist/alerts/clear', {method:'POST'}).then(function(){ return refresh(); });
+  });
+  chartGrid.querySelectorAll('.wl-expand-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      const card = btn.closest('.wl-chart-card');
+      if(!card) return;
+      if(card.classList.contains('is-focus')) setFocus(null);
+      else setFocus(card);
+    });
+  });
+  flyoutClose.addEventListener('click', function(){ flyout.classList.remove('wl-flyout--open'); setFocus(null); });
+
+  render({{ snapshot | tojson }});
+  setInterval(refresh, UI_POLL_MS);
+})();
+</script>
+
+{% endblock %}
+
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.wl-wrap{max-width:1280px}
+.wl-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px;align-items:start}
+.wl-sector-panel{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;box-shadow:0 2px 8px rgba(15,23,42,.04);position:sticky;top:12px}
+.wl-sector-title{font-size:12px;color:#475569;font-weight:700;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em}
+.wl-sector-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.wl-sector-item{display:flex;align-items:center;gap:6px}
+.wl-sector-btn{flex:1;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:8px;padding:8px 10px;text-align:left;cursor:pointer;font-size:13px}
+.wl-sector-btn.active{background:#0d9488;color:#ecfeff;border-color:#0f766e}
+.wl-sector-del{border:1px solid #fecaca;background:#fff1f2;color:#b91c1c;border-radius:8px;padding:7px 8px;font-size:11px;cursor:pointer}
+.wl-sector-add{display:flex;gap:6px;margin-top:10px}
+.wl-sector-add input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:13px}
+.wl-sector-msg{font-size:11px;min-height:1.2em;margin-top:6px}
+.wl-main{min-width:0}
+.wl-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.wl-toolbar label{font-size:11px;color:#64748b;font-weight:600;display:block;margin-bottom:4px}
+.wl-toolbar input[type=text],.wl-toolbar input[type=number]{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;min-width:140px}
+.wl-toolbar .wl-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wl-btn{border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #0f766e;background:#0d9488;color:#ecfeff}
+.wl-btn:hover{background:#0f766e}
+.wl-btn.secondary{background:#fff;color:#334155;border-color:#cbd5e1}
+.wl-btn.secondary:hover{background:#f8fafc}
+.wl-btn.danger{background:#fef2f2;color:#b91c1c;border-color:#fca5a5}
+.wl-btn.danger:hover{background:#fee2e2}
+.wl-btn:disabled{opacity:.55;cursor:not-allowed}
+.wl-meta{font-size:12px;color:#64748b;margin-bottom:10px}
+.wl-alerts{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.wl-alerts h2{font-size:13px;color:#92400e;margin-bottom:8px;font-weight:700}
+.wl-alert-row{font-size:12px;color:#78350f;padding:4px 0;border-bottom:1px solid #fde68a;display:flex;gap:10px;flex-wrap:wrap}
+.wl-alert-row:last-child{border-bottom:none}
+.wl-alert-row .t{color:#64748b;white-space:nowrap}
+.wl-table-wrap{background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;box-shadow:0 4px 12px rgba(15,23,42,.06)}
+.wl-table{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+.wl-table th,.wl-table td{padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+.wl-table thead th{background:#eef6f8;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;z-index:1}
+.wl-table tbody tr:hover td{background:#f8fafc}
+.wl-dir{font-family:system-ui,sans-serif;font-size:15px;font-weight:700;letter-spacing:2px;white-space:nowrap}
+.wl-dir .d-up{color:#059669}.wl-dir .d-down{color:#dc2626}.wl-dir .d-flat{color:#64748b}
+.wl-sym{font-weight:700;font-size:15px;color:#0f172a}
+.wl-num{font-variant-numeric:tabular-nums}
+.wl-badge{font-size:10px;padding:2px 8px;border-radius:999px;font-weight:700;display:inline-block}
+.wl-badge.ok{background:#dcfce7;color:#166534}
+.wl-badge.hot{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.wl-badge.err{background:#fee2e2;color:#991b1b}
+.wl-row-del{font-size:12px;padding:6px 10px}
+.wl-footnote{font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.45}
+.wl-form-msg{font-size:12px;margin-top:6px;min-height:1.2em}
+.wl-form-msg.err{color:#b91c1c}.wl-form-msg.ok{color:#059669}
+.chk{width:16px;height:16px;cursor:pointer}
+.wl-selected-sector{font-size:14px;font-weight:700;color:#0f172a;margin-bottom:8px}
+.wl-sym-link{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.wl-sym-link:hover{color:#0f766e}
+.wl-flyout{position:fixed;top:0;right:0;height:100vh;width:min(60vw,980px);max-width:96vw;min-width:0;background:#f8fafc;border-left:1px solid #cbd5e1;box-shadow:-6px 0 28px rgba(15,23,42,.12);z-index:240;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease,visibility .22s;visibility:hidden}
+.wl-flyout--open{transform:translateX(0);visibility:visible}
+.wl-f-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#eef6f8;border-bottom:1px solid #cbd5e1}
+.wl-f-title{font-size:15px;font-weight:700;color:#0f172a}
+.wl-f-close{border:none;background:transparent;font-size:22px;cursor:pointer;color:#64748b;line-height:1}
+.wl-f-body{padding:10px 12px;display:flex;flex-direction:column;gap:8px;height:calc(100vh - 54px)}
+.wl-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:100%}
+.wl-chart-card{border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-height:220px}
+.wl-chart-card.is-focus{grid-column:1/-1;grid-row:1/-1;min-height:100%}
+.wl-chart-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;font-size:11px;color:#475569;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+.wl-chart-head button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer}
+.wl-chart-head button:hover{background:#f1f5f9}
+.wl-chart{width:100%;border:0;flex:1;min-height:180px}
+.wl-chart-grid.focus-mode .wl-chart-card{display:none}
+.wl-chart-grid.focus-mode .wl-chart-card.is-focus{display:flex}
+@media (max-width:1040px){.wl-layout{grid-template-columns:1fr}.wl-sector-panel{position:static}.wl-flyout{width:min(94vw,980px)}}
+</style>
+
+<div class="wl-wrap">
+  <h1>Watchlist monitor</h1>
+  <p class="sub">
+    Hourly quote poll (Yahoo Finance) · Day direction vs prior close · Hour direction vs last poll · Breakout alerts when price crosses your level
+  </p>
+
+  <p class="wl-meta" id="wlMeta">
+    Last agent poll: <strong id="wlLastPoll">—</strong>
+    <span id="wlPollErr" class="neg" style="display:none"></span>
+    · UI refresh every {{ ui_poll_sec }}s
+  </p>
+
+  <div class="wl-alerts" id="wlAlertsBox" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
+      <h2 style="margin:0">Alerts</h2>
+      <button type="button" class="wl-btn secondary" id="wlClearAlerts" style="padding:6px 12px;font-size:12px">Clear alerts</button>
+    </div>
+    <div id="wlAlertsList"></div>
+  </div>
+
+  <div class="wl-layout">
+    <aside class="wl-sector-panel">
+      <div class="wl-sector-title">Sectors</div>
+      <div id="wlSectorList" class="wl-sector-list"></div>
+      <div class="wl-sector-add">
+        <input type="text" id="wlSectorInput" placeholder="Add sector">
+        <button type="button" class="wl-btn secondary" id="wlSectorAddBtn" style="padding:8px 10px">Add</button>
+      </div>
+      <div class="wl-sector-msg" id="wlSectorMsg"></div>
+    </aside>
+
+    <section class="wl-main">
+      <div class="wl-selected-sector" id="wlSelectedSectorLabel">Selected sector: —</div>
+
+      <form class="wl-toolbar" id="wlAddForm" autocomplete="off">
+        <div>
+          <label for="wlSymbol">Ticker</label>
+          <input type="text" id="wlSymbol" name="symbol" placeholder="e.g. AAPL" maxlength="20" spellcheck="false">
+        </div>
+        <div>
+          <label for="wlBreak">Breakout price <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+          <input type="number" step="any" id="wlBreak" name="breakout_price" placeholder="Resistance level">
+        </div>
+        <div class="wl-actions">
+          <button type="submit" class="wl-btn" id="wlAddBtn">Add stock to sector</button>
+          <button type="button" class="wl-btn secondary" id="wlPollNow">Refresh quotes now</button>
+        </div>
+        <div style="flex:1 1 100%">
+          <p class="wl-form-msg" id="wlFormMsg"></p>
+        </div>
+      </form>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <button type="button" class="wl-btn danger" id="wlBulkDelete" disabled>Delete selected in sector</button>
+        <span class="sub" style="margin:0">Select rows with the checkboxes, then delete in one action.</span>
+      </div>
+
+      <div class="wl-table-wrap">
+        <table class="wl-table" id="wlTable">
+          <thead>
+            <tr>
+              <th style="width:36px"><span class="sub" title="Select for bulk delete">Sel</span></th>
+              <th style="width:88px">Day / hour</th>
+              <th>Symbol</th>
+              <th>Last</th>
+              <th>Prev close</th>
+              <th>Day Δ%</th>
+              <th>Breakout</th>
+              <th>Status</th>
+              <th>Updated</th>
+              <th style="width:88px"></th>
+            </tr>
+          </thead>
+          <tbody id="wlTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <p class="wl-footnote">
+    Click a symbol to open a chart panel (15m / 1h / 4h / 1d). You can expand a panel and collapse back to all four views.
+  </p>
+</div>
+
+<aside id="wlFlyout" class="wl-flyout" aria-label="Watchlist multi-timeframe chart panel">
+  <div class="wl-f-head">
+    <div class="wl-f-title" id="wlFlyoutTitle">—</div>
+    <button class="wl-f-close" id="wlFlyoutClose" aria-label="Close chart panel">×</button>
+  </div>
+  <div class="wl-f-body">
+    <div class="wl-chart-grid" id="wlChartGrid">
+      <section class="wl-chart-card" data-int="15">
+        <div class="wl-chart-head"><span>15 min</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="60">
+        <div class="wl-chart-head"><span>1 hour</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="240">
+        <div class="wl-chart-head"><span>4 hour</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+      <section class="wl-chart-card" data-int="D">
+        <div class="wl-chart-head"><span>1 day</span><button type="button" class="wl-expand-btn">Expand</button></div>
+        <iframe class="wl-chart" loading="lazy"></iframe>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<script>
+(function(){
+  const UI_POLL_MS = {{ ui_poll_sec|int }} * 1000;
+  const tbody = document.getElementById('wlTbody');
+  const lastPollEl = document.getElementById('wlLastPoll');
+  const pollErrEl = document.getElementById('wlPollErr');
+  const alertsBox = document.getElementById('wlAlertsBox');
+  const alertsList = document.getElementById('wlAlertsList');
+  const form = document.getElementById('wlAddForm');
+  const formMsg = document.getElementById('wlFormMsg');
+  const bulkBtn = document.getElementById('wlBulkDelete');
+  const pollNowBtn = document.getElementById('wlPollNow');
+  const clearAlertsBtn = document.getElementById('wlClearAlerts');
+  const sectorListEl = document.getElementById('wlSectorList');
+  const sectorInput = document.getElementById('wlSectorInput');
+  const sectorMsg = document.getElementById('wlSectorMsg');
+  const sectorAddBtn = document.getElementById('wlSectorAddBtn');
+  const selectedSectorLabel = document.getElementById('wlSelectedSectorLabel');
+  const flyout = document.getElementById('wlFlyout');
+  const flyoutTitle = document.getElementById('wlFlyoutTitle');
+  const flyoutClose = document.getElementById('wlFlyoutClose');
+  const chartGrid = document.getElementById('wlChartGrid');
+  let state = {entries:[], sectors:[]};
+  let selectedSector = '';
+
+  function arrow(dir, cls){
+    const c = cls || '';
+    if(dir === 'up') return '<span class="'+c+' d-up" title="Up">↑</span>';
+    if(dir === 'down') return '<span class="'+c+' d-down" title="Down">↓</span>';
+    return '<span class="'+c+' d-flat" title="Sideways">↔</span>';
+  }
+
+  function fmtPrice(x){
+    if(x === null || x === undefined || x === '') return '—';
+    const n = Number(x);
+    if(!isFinite(n)) return '—';
+    if(Math.abs(n) >= 1000) return n.toFixed(2);
+    if(Math.abs(n) >= 1) return n.toFixed(4);
+    return n.toPrecision(4);
+  }
+
+  function fmtPct(x){
+    if(x === null || x === undefined || x === '') return '—';
+    const n = Number(x);
+    if(!isFinite(n)) return '—';
+    const s = (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+    return '<span class="'+(n>0?'pos':(n<0?'neg':'neu'))+'">'+s+'</span>';
+  }
+
+  function escAttr(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  }
+
+  function renderRow(e){
+    const day = e.day_direction || 'sideways';
+    const hour = e.hour_direction || 'sideways';
+    const dirHtml = '<span class="wl-dir" title="Day / hour">'+arrow(day)+arrow(hour)+'</span>';
+    const brk = e.breakout_price;
+    const brkStr = (brk === null || brk === undefined) ? '—' : fmtPrice(brk);
+    let status = '<span class="wl-badge ok">Watching</span>';
+    if(e.last_error){
+      status = '<span class="wl-badge err" title="'+String(e.last_error).replace(/"/g,'&quot;')+'">Quote error</span>';
+    } else if(brk !== null && brk !== undefined && e.was_above_breakout){
+      status = '<span class="wl-badge hot">At / above breakout</span>';
+    }
+    return (
+      '<tr data-id="'+escAttr(e.id)+'" data-symbol="'+escAttr(e.symbol)+'">'+
+        '<td><input type="checkbox" class="chk wl-row-chk" aria-label="Select '+escAttr(e.symbol)+'"></td>'+
+        '<td>'+dirHtml+' <span class="sub" style="font-size:9px">D/H</span></td>'+
+        '<td><span class="wl-sym wl-sym-link">'+e.symbol+'</span></td>'+
+        '<td class="wl-num">'+fmtPrice(e.last_price)+'</td>'+
+        '<td class="wl-num">'+fmtPrice(e.prev_close)+'</td>'+
+        '<td class="wl-num">'+fmtPct(e.day_change_pct)+'</td>'+
+        '<td class="wl-num">'+brkStr+'</td>'+
+        '<td>'+status+'</td>'+
+        '<td class="sub" style="font-size:11px">'+(e.last_poll_at || '—')+'</td>'+
+        '<td><button type="button" class="wl-btn danger wl-row-del" data-id="'+escAttr(e.id)+'" data-symbol="'+escAttr(e.symbol)+'">Delete</button></td>'+
+      '</tr>'
+    );
+  }
+
+  function syncBulkState(){
+    const n = tbody.querySelectorAll('.wl-row-chk:checked').length;
+    bulkBtn.disabled = n === 0;
+  }
+
+  function render(data){
+    state = data || {entries:[], sectors:[]};
+    const sectors = state.sectors || [];
+    if(!selectedSector || sectors.indexOf(selectedSector) < 0){
+      selectedSector = sectors.length ? sectors[0] : '';
+    }
+    selectedSectorLabel.textContent = 'Selected sector: ' + (selectedSector || '—');
+    sectorListEl.innerHTML = sectors.map(function(sec){
+      const safe = escAttr(sec);
+      const active = sec === selectedSector ? ' active' : '';
+      return '<div class="wl-sector-item"><button type="button" class="wl-sector-btn'+active+'" data-sector="'+safe+'">'+sec+'</button><button type="button" class="wl-sector-del" data-del-sector="'+safe+'">Del</button></div>';
+    }).join('') || '<div class="sub">No sectors</div>';
+    sectorListEl.querySelectorAll('.wl-sector-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        selectedSector = btn.getAttribute('data-sector') || '';
+        render(state);
+      });
+    });
+    sectorListEl.querySelectorAll('.wl-sector-del').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        const sec = btn.getAttribute('data-del-sector') || '';
+        if(!sec || !confirm('Delete sector "'+sec+'"?')) return;
+        fetch('/api/watchlist/sectors/' + encodeURIComponent(sec), {method:'DELETE'})
+          .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+          .then(function(x){
+            if(!x.ok){
+              sectorMsg.textContent = x.j.error || 'Delete failed';
+              sectorMsg.className = 'wl-sector-msg neg';
+              return;
+            }
+            refresh();
+          });
+      });
+    });
+
+    lastPollEl.textContent = data.last_poll_at || '—';
+    if(data.last_poll_error){
+      pollErrEl.style.display = 'inline';
+      pollErrEl.textContent = ' · ' + data.last_poll_error;
+    } else {
+      pollErrEl.style.display = 'none';
+      pollErrEl.textContent = '';
+    }
+    const alerts = data.alerts || [];
+    if(alerts.length){
+      alertsBox.style.display = 'block';
+      alertsList.innerHTML = alerts.map(function(a){
+        return '<div class="wl-alert-row"><span class="t">'+a.at+'</span><strong>'+a.symbol+'</strong><span>'+a.message+'</span></div>';
+      }).join('');
+    } else {
+      alertsBox.style.display = 'none';
+      alertsList.innerHTML = '';
+    }
+    const entries = (data.entries || []).filter(function(e){ return (e.sector || '') === selectedSector; });
+    if(entries.length === 0){
+      tbody.innerHTML = '<tr><td colspan="10" class="empty" style="padding:28px">No tickers in this sector yet.</td></tr>';
+    } else {
+      tbody.innerHTML = entries.map(renderRow).join('');
+    }
+    tbody.querySelectorAll('.wl-row-chk').forEach(function(ch){
+      ch.addEventListener('change', syncBulkState);
+    });
+    tbody.querySelectorAll('.wl-row-del').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        const id = btn.getAttribute('data-id');
+        const sym = btn.getAttribute('data-symbol') || id;
+        if(!id || !confirm('Remove ' + sym + ' from watchlist?')) return;
+        fetch('/api/watchlist/'+encodeURIComponent(id), {method:'DELETE'})
+          .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+          .then(function(x){
+            if(!x.ok){ alert(x.j.error || 'Delete failed'); return; }
+            refresh();
+          });
+      });
+    });
+    tbody.querySelectorAll('.wl-sym-link').forEach(function(sym){
+      sym.addEventListener('click', function(){
+        const tr = sym.closest('tr[data-symbol]');
+        if(!tr) return;
+        openCharts(tr.getAttribute('data-symbol') || '');
+      });
+    });
+    syncBulkState();
+  }
+
+  function refresh(){
+    return fetch('/api/watchlist').then(function(r){ return r.json(); }).then(render).catch(function(){
+      formMsg.textContent = 'Could not load watchlist.';
+      formMsg.className = 'wl-form-msg err';
+    });
+  }
+
+  function chartUrl(sym, interval){
+    return 'https://www.tradingview.com/widgetembed/?frameElementId=tv_embed&symbol=' +
+      encodeURIComponent('NASDAQ:' + sym) +
+      '&interval=' + encodeURIComponent(interval) +
+      '&hidesidetoolbar=1&symboledit=0&saveimage=0&hideideas=1&theme=light&style=1&timezone=exchange';
+  }
+  function setFocus(card){
+    const cards = chartGrid.querySelectorAll('.wl-chart-card');
+    cards.forEach(function(c){
+      c.classList.remove('is-focus');
+      const btn = c.querySelector('.wl-expand-btn');
+      if(btn) btn.textContent = 'Expand';
+    });
+    if(card){
+      chartGrid.classList.add('focus-mode');
+      card.classList.add('is-focus');
+      const b = card.querySelector('.wl-expand-btn');
+      if(b) b.textContent = 'Collapse';
+    } else {
+      chartGrid.classList.remove('focus-mode');
+    }
+  }
+  function openCharts(sym){
+    if(!sym) return;
+    flyoutTitle.textContent = sym + ' · Multi-timeframe';
+    chartGrid.querySelectorAll('.wl-chart-card').forEach(function(card){
+      const interval = card.getAttribute('data-int');
+      const ifr = card.querySelector('iframe');
+      if(ifr) ifr.src = chartUrl(sym, interval);
+    });
+    setFocus(null);
+    flyout.classList.add('wl-flyout--open');
+  }
+
+  form.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    formMsg.textContent = '';
+    formMsg.className = 'wl-form-msg';
+    const symbol = (document.getElementById('wlSymbol').value || '').trim();
+    const rawBr = document.getElementById('wlBreak').value;
+    const payload = { symbol: symbol, sector: selectedSector };
+    if(rawBr !== '') payload.breakout_price = rawBr;
+    const btn = document.getElementById('wlAddBtn');
+    btn.disabled = true;
+    fetch('/api/watchlist', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(function(r){
+      return r.json().then(function(j){ return {ok:r.ok, j:j}; });
+    }).then(function(x){
+      btn.disabled = false;
+      if(!x.ok){
+        formMsg.textContent = x.j.error || 'Add failed';
+        formMsg.className = 'wl-form-msg err';
+        return;
+      }
+      formMsg.textContent = 'Added ' + (x.j.entry && x.j.entry.symbol) + ' to ' + selectedSector + '.';
+      formMsg.className = 'wl-form-msg ok';
+      document.getElementById('wlSymbol').value = '';
+      document.getElementById('wlBreak').value = '';
+      refresh();
+    }).catch(function(){
+      btn.disabled = false;
+      formMsg.textContent = 'Network error.';
+      formMsg.className = 'wl-form-msg err';
+    });
+  });
+
+  sectorAddBtn.addEventListener('click', function(){
+    const name = (sectorInput.value || '').trim();
+    if(!name) return;
+    sectorAddBtn.disabled = true;
+    fetch('/api/watchlist/sectors', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: name})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(x){
+        sectorAddBtn.disabled = false;
+        if(!x.ok){
+          sectorMsg.textContent = x.j.error || 'Could not add sector';
+          sectorMsg.className = 'wl-sector-msg neg';
+          return;
+        }
+        sectorMsg.textContent = 'Added sector "' + name + '".';
+        sectorMsg.className = 'wl-sector-msg pos';
+        selectedSector = name;
+        sectorInput.value = '';
+        refresh();
+      }).catch(function(){
+        sectorAddBtn.disabled = false;
+      });
+  });
+
+  bulkBtn.addEventListener('click', function(){
+    const ids = [];
+    tbody.querySelectorAll('tr[data-id]').forEach(function(tr){
+      const cb = tr.querySelector('.wl-row-chk');
+      if(cb && cb.checked) ids.push(tr.getAttribute('data-id'));
+    });
+    if(!ids.length) return;
+    if(!confirm('Delete '+ids.length+' ticker(s) from the watchlist?')) return;
+    bulkBtn.disabled = true;
+    fetch('/api/watchlist/delete-bulk', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ids: ids})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(x){
+        bulkBtn.disabled = false;
+        if(!x.ok){ alert(x.j.error || 'Bulk delete failed'); return; }
+        refresh();
+      }).catch(function(){ bulkBtn.disabled = false; });
+  });
+
+  pollNowBtn.addEventListener('click', function(){
+    pollNowBtn.disabled = true;
+    fetch('/api/watchlist/poll', {method:'POST'})
+      .then(function(){ return refresh(); })
+      .finally(function(){ pollNowBtn.disabled = false; });
+  });
+  clearAlertsBtn.addEventListener('click', function(){
+    fetch('/api/watchlist/alerts/clear', {method:'POST'}).then(function(){ return refresh(); });
+  });
+  chartGrid.querySelectorAll('.wl-expand-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      const card = btn.closest('.wl-chart-card');
+      if(!card) return;
+      if(card.classList.contains('is-focus')) setFocus(null);
+      else setFocus(card);
+    });
+  });
+  flyoutClose.addEventListener('click', function(){ flyout.classList.remove('wl-flyout--open'); setFocus(null); });
+
+  render({{ snapshot | tojson }});
+  setInterval(refresh, UI_POLL_MS);
+})();
+</script>
+
+{% endblock %}
+
+<style>
+.wl-wrap{max-width:1180px}
+.wl-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.wl-toolbar label{font-size:11px;color:#64748b;font-weight:600;display:block;margin-bottom:4px}
+.wl-toolbar input[type=text],.wl-toolbar input[type=number]{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:14px;min-width:140px}
+.wl-toolbar .wl-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wl-btn{border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #0f766e;background:#0d9488;color:#ecfeff}
+.wl-btn:hover{background:#0f766e}
+.wl-btn.secondary{background:#fff;color:#334155;border-color:#cbd5e1}
+.wl-btn.secondary:hover{background:#f8fafc}
+.wl-btn.danger{background:#fef2f2;color:#b91c1c;border-color:#fca5a5}
+.wl-btn.danger:hover{background:#fee2e2}
+.wl-btn:disabled{opacity:.55;cursor:not-allowed}
+.wl-meta{font-size:12px;color:#64748b;margin-bottom:10px}
+.wl-alerts{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.wl-alerts h2{font-size:13px;color:#92400e;margin-bottom:8px;font-weight:700}
+.wl-alert-row{font-size:12px;color:#78350f;padding:4px 0;border-bottom:1px solid #fde68a;display:flex;gap:10px;flex-wrap:wrap}
+.wl-alert-row:last-child{border-bottom:none}
+.wl-alert-row .t{color:#64748b;white-space:nowrap}
+.wl-table-wrap{background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:auto;box-shadow:0 4px 12px rgba(15,23,42,.06)}
+.wl-table{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+.wl-table th,.wl-table td{padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+.wl-table thead th{background:#eef6f8;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;z-index:1}
+.wl-table tbody tr:hover td{background:#f8fafc}
+.wl-dir{font-family:system-ui,sans-serif;font-size:15px;font-weight:700;letter-spacing:2px;white-space:nowrap}
+.wl-dir .d-up{color:#059669}.wl-dir .d-down{color:#dc2626}.wl-dir .d-flat{color:#64748b}
+.wl-sym{font-weight:700;font-size:15px;color:#0f172a}
+.wl-num{font-variant-numeric:tabular-nums}
+.wl-badge{font-size:10px;padding:2px 8px;border-radius:999px;font-weight:700;display:inline-block}
+.wl-badge.ok{background:#dcfce7;color:#166534}
+.wl-badge.hot{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.wl-badge.err{background:#fee2e2;color:#991b1b}
+.wl-row-del{font-size:12px;padding:6px 10px}
+.wl-footnote{font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.45}
+.wl-form-msg{font-size:12px;margin-top:6px;min-height:1.2em}
+.wl-form-msg.err{color:#b91c1c}.wl-form-msg.ok{color:#059669}
+.chk{width:16px;height:16px;cursor:pointer}
+</style>
+
+<div class="wl-wrap">
+  <h1>Watchlist monitor</h1>
+  <p class="sub">
+    Hourly quote poll (Yahoo Finance) · Day direction vs prior close · Hour direction vs last poll · Breakout alerts when price crosses your level
+  </p>
+
+  <p class="wl-meta" id="wlMeta">
+    Last agent poll: <strong id="wlLastPoll">—</strong>
+    <span id="wlPollErr" class="neg" style="display:none"></span>
+    · UI refresh every {{ ui_poll_sec }}s
+  </p>
+
+  <div class="wl-alerts" id="wlAlertsBox" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
+      <h2 style="margin:0">Alerts</h2>
+      <button type="button" class="wl-btn secondary" id="wlClearAlerts" style="padding:6px 12px;font-size:12px">Clear alerts</button>
+    </div>
+    <div id="wlAlertsList"></div>
+  </div>
+
+  <form class="wl-toolbar" id="wlAddForm" autocomplete="off">
+    <div>
+      <label for="wlSymbol">Ticker</label>
+      <input type="text" id="wlSymbol" name="symbol" placeholder="e.g. AAPL" maxlength="20" spellcheck="false">
+    </div>
+    <div>
+      <label for="wlBreak">Breakout price <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+      <input type="number" step="any" id="wlBreak" name="breakout_price" placeholder="Resistance level">
+    </div>
+    <div class="wl-actions">
+      <button type="submit" class="wl-btn" id="wlAddBtn">Add to watchlist</button>
+      <button type="button" class="wl-btn secondary" id="wlPollNow">Refresh quotes now</button>
+    </div>
+    <div style="flex:1 1 100%">
+      <p class="wl-form-msg" id="wlFormMsg"></p>
+    </div>
+  </form>
+
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+    <button type="button" class="wl-btn danger" id="wlBulkDelete" disabled>Delete selected</button>
+    <span class="sub" style="margin:0">Select rows with the checkboxes, then delete in one action.</span>
+  </div>
+
+  <div class="wl-table-wrap">
+    <table class="wl-table" id="wlTable">
+      <thead>
+        <tr>
+          <th style="width:36px"><span class="sub" title="Select for bulk delete">Sel</span></th>
+          <th style="width:88px">Day / hour</th>
+          <th>Symbol</th>
+          <th>Last</th>
+          <th>Prev close</th>
+          <th>Day Δ%</th>
+          <th>Breakout</th>
+          <th>Status</th>
+          <th>Updated</th>
+          <th style="width:88px"></th>
+        </tr>
+      </thead>
+      <tbody id="wlTbody"></tbody>
+    </table>
+  </div>
+
+  <p class="wl-footnote">
+    First row after add uses one immediate poll. Hour arrow compares this price to the previous poll (so it stays flat until a second poll). Set <code>WATCHLIST_POLL_SECS</code> in the environment to change the agent interval (default 3600).
+  </p>
+</div>
+
+<script>
+(function(){
+  const UI_POLL_MS = {{ ui_poll_sec|int }} * 1000;
+  const tbody = document.getElementById('wlTbody');
+  const lastPollEl = document.getElementById('wlLastPoll');
+  const pollErrEl = document.getElementById('wlPollErr');
+  const alertsBox = document.getElementById('wlAlertsBox');
+  const alertsList = document.getElementById('wlAlertsList');
+  const form = document.getElementById('wlAddForm');
+  const formMsg = document.getElementById('wlFormMsg');
+  const bulkBtn = document.getElementById('wlBulkDelete');
+  const pollNowBtn = document.getElementById('wlPollNow');
+  const clearAlertsBtn = document.getElementById('wlClearAlerts');
+
+  function arrow(dir, cls){
+    const c = cls || '';
+    if(dir === 'up') return '<span class="'+c+' d-up" title="Up">↑</span>';
+    if(dir === 'down') return '<span class="'+c+' d-down" title="Down">↓</span>';
+    return '<span class="'+c+' d-flat" title="Sideways">↔</span>';
+  }
+
+  function fmtPrice(x){
+    if(x === null || x === undefined || x === '') return '—';
+    const n = Number(x);
+    if(!isFinite(n)) return '—';
+    if(Math.abs(n) >= 1000) return n.toFixed(2);
+    if(Math.abs(n) >= 1) return n.toFixed(4);
+    return n.toPrecision(4);
+  }
+
+  function fmtPct(x){
+    if(x === null || x === undefined || x === '') return '—';
+    const n = Number(x);
+    if(!isFinite(n)) return '—';
+    const s = (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+    return '<span class="'+(n>0?'pos':(n<0?'neg':'neu'))+'">'+s+'</span>';
+  }
+
+  function escAttr(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  }
+
+  function renderRow(e){
+    const day = e.day_direction || 'sideways';
+    const hour = e.hour_direction || 'sideways';
+    const dirHtml = '<span class="wl-dir" title="Day / hour">'+arrow(day)+arrow(hour)+'</span>';
+    const brk = e.breakout_price;
+    const brkStr = (brk === null || brk === undefined) ? '—' : fmtPrice(brk);
+    let status = '<span class="wl-badge ok">Watching</span>';
+    if(e.last_error){
+      status = '<span class="wl-badge err" title="'+String(e.last_error).replace(/"/g,'&quot;')+'">Quote error</span>';
+    } else if(brk !== null && brk !== undefined && e.was_above_breakout){
+      status = '<span class="wl-badge hot">At / above breakout</span>';
+    }
+    return (
+      '<tr data-id="'+escAttr(e.id)+'" data-symbol="'+escAttr(e.symbol)+'">'+
+        '<td><input type="checkbox" class="chk wl-row-chk" aria-label="Select '+escAttr(e.symbol)+'"></td>'+
+        '<td>'+dirHtml+' <span class="sub" style="font-size:9px">D/H</span></td>'+
+        '<td><span class="wl-sym">'+e.symbol+'</span></td>'+
+        '<td class="wl-num">'+fmtPrice(e.last_price)+'</td>'+
+        '<td class="wl-num">'+fmtPrice(e.prev_close)+'</td>'+
+        '<td class="wl-num">'+fmtPct(e.day_change_pct)+'</td>'+
+        '<td class="wl-num">'+brkStr+'</td>'+
+        '<td>'+status+'</td>'+
+        '<td class="sub" style="font-size:11px">'+(e.last_poll_at || '—')+'</td>'+
+        '<td><button type="button" class="wl-btn danger wl-row-del" data-id="'+escAttr(e.id)+'" data-symbol="'+escAttr(e.symbol)+'">Delete</button></td>'+
+      '</tr>'
+    );
+  }
+
+  function syncBulkState(){
+    const n = tbody.querySelectorAll('.wl-row-chk:checked').length;
+    bulkBtn.disabled = n === 0;
+  }
+
+  function render(data){
+    lastPollEl.textContent = data.last_poll_at || '—';
+    if(data.last_poll_error){
+      pollErrEl.style.display = 'inline';
+      pollErrEl.textContent = ' · ' + data.last_poll_error;
+    } else {
+      pollErrEl.style.display = 'none';
+      pollErrEl.textContent = '';
+    }
+    const alerts = data.alerts || [];
+    if(alerts.length){
+      alertsBox.style.display = 'block';
+      alertsList.innerHTML = alerts.map(function(a){
+        return '<div class="wl-alert-row"><span class="t">'+a.at+'</span><strong>'+a.symbol+'</strong><span>'+a.message+'</span></div>';
+      }).join('');
+    } else {
+      alertsBox.style.display = 'none';
+      alertsList.innerHTML = '';
+    }
+    const entries = data.entries || [];
+    if(entries.length === 0){
+      tbody.innerHTML = '<tr><td colspan="10" class="empty" style="padding:28px">No tickers yet. Add a symbol above.</td></tr>';
+    } else {
+      tbody.innerHTML = entries.map(renderRow).join('');
+    }
+    tbody.querySelectorAll('.wl-row-chk').forEach(function(ch){
+      ch.addEventListener('change', syncBulkState);
+    });
+    tbody.querySelectorAll('.wl-row-del').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        const id = btn.getAttribute('data-id');
+        const sym = btn.getAttribute('data-symbol') || id;
+        if(!id || !confirm('Remove ' + sym + ' from watchlist?')) return;
+        fetch('/api/watchlist/'+encodeURIComponent(id), {method:'DELETE'})
+          .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+          .then(function(x){
+            if(!x.ok){ alert(x.j.error || 'Delete failed'); return; }
+            refresh();
+          });
+      });
+    });
+    syncBulkState();
+  }
+
+  function refresh(){
+    return fetch('/api/watchlist').then(function(r){ return r.json(); }).then(render).catch(function(){
+      formMsg.textContent = 'Could not load watchlist.';
+      formMsg.className = 'wl-form-msg err';
+    });
+  }
+
+  form.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    formMsg.textContent = '';
+    formMsg.className = 'wl-form-msg';
+    const symbol = (document.getElementById('wlSymbol').value || '').trim();
+    const rawBr = document.getElementById('wlBreak').value;
+    const payload = { symbol: symbol };
+    if(rawBr !== '') payload.breakout_price = rawBr;
+    const btn = document.getElementById('wlAddBtn');
+    btn.disabled = true;
+    fetch('/api/watchlist', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(function(r){
+      return r.json().then(function(j){ return {ok:r.ok, j:j}; });
+    }).then(function(x){
+      btn.disabled = false;
+      if(!x.ok){
+        formMsg.textContent = x.j.error || 'Add failed';
+        formMsg.className = 'wl-form-msg err';
+        return;
+      }
+      formMsg.textContent = 'Added ' + (x.j.entry && x.j.entry.symbol) + '.';
+      formMsg.className = 'wl-form-msg ok';
+      document.getElementById('wlSymbol').value = '';
+      document.getElementById('wlBreak').value = '';
+      refresh();
+    }).catch(function(){
+      btn.disabled = false;
+      formMsg.textContent = 'Network error.';
+      formMsg.className = 'wl-form-msg err';
+    });
+  });
+
+  bulkBtn.addEventListener('click', function(){
+    const ids = [];
+    tbody.querySelectorAll('tr[data-id]').forEach(function(tr){
+      const cb = tr.querySelector('.wl-row-chk');
+      if(cb && cb.checked) ids.push(tr.getAttribute('data-id'));
+    });
+    if(!ids.length) return;
+    if(!confirm('Delete '+ids.length+' ticker(s) from the watchlist?')) return;
+    bulkBtn.disabled = true;
+    fetch('/api/watchlist/delete-bulk', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ids: ids})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(x){
+        bulkBtn.disabled = false;
+        if(!x.ok){ alert(x.j.error || 'Bulk delete failed'); return; }
+        refresh();
+      }).catch(function(){ bulkBtn.disabled = false; });
+  });
+
+  pollNowBtn.addEventListener('click', function(){
+    pollNowBtn.disabled = true;
+    fetch('/api/watchlist/poll', {method:'POST'})
+      .then(function(){ return refresh(); })
+      .finally(function(){ pollNowBtn.disabled = false; });
+  });
+
+  clearAlertsBtn.addEventListener('click', function(){
+    fetch('/api/watchlist/alerts/clear', {method:'POST'})
+      .then(function(){ return refresh(); });
+  });
+
+  render({{ snapshot | tojson }});
+  setInterval(refresh, UI_POLL_MS);
+})();
+</script>
+
+{% endblock %}
